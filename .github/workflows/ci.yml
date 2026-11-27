@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pyflakes galatea tests
+      - run: python -m pytest -q
+      - name: The hook never fails
+        run: |
+          echo 'not json' | python galatea/hook.py; test $? -eq 0
+          echo '{"hook_event_name":"Stop","session_id":"x"}' | python galatea/hook.py; test $? -eq 0
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install bandit
+      - name: Static analysis (bandit)
+        run: bandit -q -r galatea
