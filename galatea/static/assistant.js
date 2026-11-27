@@ -1,0 +1,226 @@
+// The assistant page: Galatea in 3D, telling you what your agents did.
+// Everything shown comes from this computer; texts are inserted with textContent.
+import * as THREE from "./vendor/three/three.module.js";
+import { loadVRM, makeCharacter } from "./avatar.js";
+
+const $ = (id) => document.getElementById(id);
+const TR = (navigator.language || "").toLowerCase().startsWith("tr");
+const T = TR ? {
+  tag: "asistanın", office: "Ofis", unmute: "Sesi aç", today: "Bugünün işleri", now: "Ofiste şimdi",
+  nothing: "Açık iş yok.", empty: "Ofis sessiz.", sayLabel: "Bir şey söylet", say: "Söyle",
+  hello: (n, first) => (n ? `Merhaba! Bugün ${n} açık iş var. İlki: ${first}.` : "Merhaba! Bugün açık iş yok, ofisi izliyorum."),
+  done: (n) => `${n} işini bitirdi.`, waiting: (n) => `${n} seni bekliyor.`, stuck: (n) => `${n} takıldı, bir bakmak isteyebilirsin.`,
+  states: { thinking: "düşünüyor", reading: "okuyor", searching: "arıyor", writing: "yazıyor", running: "çalıştırıyor",
+    browsing: "web'de", delegating: "yardımcıda", planning: "planlıyor", working: "çalışıyor", waiting: "seni bekliyor", stuck: "takıldı" },
+  lang: "tr-TR",
+} : {
+  tag: "your assistant", office: "Office", unmute: "Turn sound on", today: "Today's tasks", now: "In the office now",
+  nothing: "Nothing open.", empty: "The office is quiet.", sayLabel: "Make her say something", say: "Say",
+  hello: (n, first) => (n ? `Hello! You have ${n} open tasks today. The first: ${first}.` : "Hello! Nothing open today; I am watching the office."),
+  done: (n) => `${n} has finished.`, waiting: (n) => `${n} is waiting for you.`, stuck: (n) => `${n} is stuck; you may want to look.`,
+  states: { thinking: "thinking", reading: "reading", searching: "searching", writing: "writing", running: "running",
+    browsing: "on the web", delegating: "with a helper", planning: "planning", working: "working", waiting: "waiting for you", stuck: "stuck" },
+  lang: "en-US",
+};
+const BUSY = new Set(["thinking", "reading", "searching", "writing", "running", "browsing", "delegating", "planning", "working"]);
+
+// --- the stage ------------------------------------------------------------------------------
+const canvas = $("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+camera.position.set(0, -0.55, 9.4);
+camera.lookAt(0, -0.75, 0);
+scene.add(new THREE.HemisphereLight(0xfff4e6, 0x3a3f4a, 1.6));
+const key = new THREE.DirectionalLight(0xfff1dd, 2.2);
+key.position.set(-2.5, 3, 4);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fd3c0, 1.2);
+rim.position.set(3, 1, -2);
+scene.add(rim);
+
+let body = makeCharacter();
+scene.add(body.object);
+
+function resize() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) {
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+}
+
+window.addEventListener("pointermove", (ev) => {
+  const r = canvas.getBoundingClientRect();
+  body.look(((ev.clientX - r.left) / r.width) * 2 - 1, -(((ev.clientY - r.top) / r.height) * 2 - 1) + 0.2);
+});
+
+// --- speech ------------------------------------------------------------------------------------
+let audioCtx = null, analyser = null, level = 0, speaking = false;
+const queue = [];
+
+function moodFor(text) {
+  return /bekliyor|waiting|takıldı|stuck/.test(text) ? "alert" : /bitirdi|finished|Merhaba|Hello/.test(text) ? "happy" : "idle";
+}
+
+async function speak(text) {
+  queue.push(text);
+  if (!speaking) next();
+}
+
+async function next() {
+  const text = queue.shift();
+  if (!text) { speaking = false; body.mood("idle"); return; }
+  speaking = true;
+  $("caption").textContent = text;
+  body.mood(moodFor(text));
+  const done = () => { level = 0; setTimeout(() => { if (!queue.length) $("caption").textContent = ""; next(); }, 900); };
+  if (!audioCtx) { setTimeout(done, 1800 + text.length * 45); fakeMouth(1800 + text.length * 45); return; }  // muted: captions only
+  try {
+    const r = await fetch(`/api/say?text=${encodeURIComponent(text)}`);
+    if (r.status === 200) {
+      const buf = await audioCtx.decodeAudioData(await r.arrayBuffer());
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      src.connect(analyser);
+      analyser.connect(audioCtx.destination);
+      src.onended = done;
+      src.start();
+      return;
+    }
+  } catch { /* fall back to the browser's voice */ }
+  if ("speechSynthesis" in window) {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = T.lang;
+    u.rate = 1.02;
+    const ms = 1200 + text.length * 60;
+    fakeMouth(ms);
+    u.onend = done;
+    u.onerror = done;
+    speechSynthesis.speak(u);
+  } else {
+    fakeMouth(1800 + text.length * 45);
+    setTimeout(done, 1800 + text.length * 45);
+  }
+}
+
+let fakeUntil = 0;
+function fakeMouth(ms) { fakeUntil = performance.now() + ms; }
+
+const samples = new Uint8Array(512);
+function mouthLevel(now) {
+  if (analyser && speaking) {
+    analyser.getByteTimeDomainData(samples);
+    let sum = 0;
+    for (const v of samples) sum += ((v - 128) / 128) ** 2;
+    const rms = Math.sqrt(sum / samples.length);
+    level += (Math.min(1, rms * 5) - level) * 0.5;
+    if (level > 0.02) return level;
+  }
+  if (now < fakeUntil) return 0.25 + 0.35 * Math.abs(Math.sin(now / 95)) * (0.6 + 0.4 * Math.sin(now / 310));
+  return 0;
+}
+
+$("unmute").addEventListener("click", async () => {
+  audioCtx = new AudioContext();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 1024;
+  $("unmute").hidden = true;
+  greet();
+});
+
+// --- what to say -------------------------------------------------------------------------------
+let tasks = [];
+let greeted = false;
+function greet() {
+  if (greeted) return;
+  greeted = true;
+  speak(T.hello(tasks.length, tasks[0]?.title || ""));
+}
+
+const last = new Map();   // agent id -> state, to notice changes
+let first = true;
+function notice(agents) {
+  for (const a of agents) {
+    const before = last.get(a.id);
+    last.set(a.id, a.state);
+    if (first || before === a.state) continue;
+    if (a.state === "waiting") speak(T.waiting(a.name));
+    else if (a.state === "done" && BUSY.has(before)) speak(T.done(a.name));
+    else if (a.state === "stuck" && before && before !== "stuck") speak(T.stuck(a.name));
+  }
+  first = false;
+}
+
+function li(cls, ...parts) {
+  const el = document.createElement("li");
+  if (cls) el.className = cls;
+  for (const [c, text] of parts) { const s = document.createElement("span"); s.className = c; s.textContent = text; el.append(s); }
+  return el;
+}
+
+async function poll() {
+  try {
+    const r = await fetch("/api/office");
+    if (!r.ok) return;
+    const data = await r.json();
+    notice(data.agents);
+    const active = data.agents.filter((a) => BUSY.has(a.state) || a.state === "waiting" || a.state === "stuck");
+    $("office-now").replaceChildren(...(active.length
+      ? active.map((a) => li(a.state === "waiting" ? "wait" : "", ["who", a.name], ["what", T.states[a.state] || a.state]))
+      : [li("muted", ["", T.empty])]));
+  } catch { /* try again */ }
+}
+
+async function loadAssistant() {
+  try {
+    const info = await (await fetch("/api/assistant")).json();
+    tasks = info.tasks || [];
+    $("today").replaceChildren(...(tasks.length
+      ? tasks.slice(0, 8).map((t) => li(t.priority === "high" || t.priority === "urgent" ? "urgent" : "", ["", t.title]))
+      : [li("muted", ["", T.nothing])]));
+    if (info.vrm) {
+      try {
+        const vrm = await loadVRM("/avatar.vrm");
+        scene.remove(body.object);
+        body = vrm;
+        scene.add(body.object);
+      } catch (e) { console.warn("avatar.vrm could not be loaded; keeping Galatea's own body", e); }
+    }
+  } catch { /* the stage still works */ }
+}
+
+$("say-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const text = $("say").value.trim();
+  if (text) speak(text);
+  $("say").value = "";
+});
+
+// --- go ---------------------------------------------------------------------------------------
+$("tag").textContent = T.tag;
+$("to-office").textContent = `${T.office} ›`;
+$("unmute").textContent = T.unmute;
+$("today-title").textContent = T.today;
+$("office-title").textContent = T.now;
+$("say-label").textContent = T.sayLabel;
+$("say-btn").textContent = T.say;
+
+let prev = performance.now();
+const start = prev;
+function frame(now) {
+  resize();
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+  body.mouth(mouthLevel(now));
+  body.update(dt, (now - start) / 1000);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+loadAssistant();
+poll();
+setInterval(poll, 1500);

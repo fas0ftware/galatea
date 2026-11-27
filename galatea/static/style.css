@@ -38,3 +38,5 @@ canvas { display: block; width: 100%; cursor: pointer; }
 #log time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .tip { position: fixed; pointer-events: none; background: var(--raised); color: var(--text); border: 1px solid var(--line);
   border-radius: 8px; padding: .3rem .6rem; font-size: 13px; z-index: 5; }
+a.pill { color: var(--text); text-decoration: none; }
+a.pill:hover { border-color: var(--accent); }

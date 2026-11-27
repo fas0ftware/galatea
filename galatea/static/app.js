@@ -273,6 +273,7 @@ canvas.addEventListener("mousemove", (ev) => {
 canvas.addEventListener("mouseleave", () => { $("tip").hidden = true; });
 
 $("tag").textContent = T.tag;
+$("to-assistant").textContent = TR ? "Asistan ›" : "Assistant ›";
 $("empty").textContent = T.empty;
 poll();
 setInterval(poll, 1000);
