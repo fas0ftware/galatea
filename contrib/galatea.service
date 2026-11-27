@@ -1,0 +1,12 @@
+[Unit]
+Description=Galatea: the office where your agents work (http://127.0.0.1:8750)
+
+[Service]
+# Edit to where your checkout is.
+WorkingDirectory=%h/projects/galatea
+ExecStart=/usr/bin/python3 -m galatea serve
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
