@@ -1,0 +1,120 @@
+"""Settings from ~/.config/galatea/config.toml (all optional) and the assistant's helpers.
+
+    [voice]
+    engine = "browser"            # "browser" (the browser's own voice, nothing leaves the computer)
+                                  # or "edge" (neural voices through edge-tts: the text goes to Microsoft)
+    python = "/path/to/python"    # a Python that has edge_tts (Zarathustra's .venv has it)
+    name = "tr-TR-EmelNeural"
+
+    [iris]
+    url = "http://127.0.0.1:8090" # for today's tasks in the greeting (this computer only)
+
+Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import subprocess  # nosec B404 - edge_tts with a fixed argument list
+import tempfile
+import tomllib
+import urllib.request
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+
+VOICE_NAME = re.compile(r"^[a-z]{2,3}-[A-Z]{2}-[A-Za-z]+Neural$")
+MAX_SAY = 400
+
+
+def config_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "galatea"
+
+
+@dataclass
+class Settings:
+    engine: str = "browser"
+    python: str = ""
+    voice: str = "tr-TR-EmelNeural"
+    iris: str = "http://127.0.0.1:8090"
+
+
+class ConfigError(ValueError):
+    pass
+
+
+def load(path: Path | None = None) -> Settings:
+    path = path or config_dir() / "config.toml"
+    s = Settings()
+    try:
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return s
+    except (OSError, tomllib.TOMLDecodeError, UnicodeDecodeError) as exc:
+        raise ConfigError(f"{path}: {exc}") from None
+    v = raw.get("voice", {})
+    s.engine = str(v.get("engine", s.engine))
+    if s.engine not in ("browser", "edge"):
+        raise ConfigError('voice.engine must be "browser" or "edge"')
+    s.python = str(v.get("python", "")).strip()
+    s.voice = str(v.get("name", s.voice))
+    if not VOICE_NAME.match(s.voice):
+        raise ConfigError("voice.name looks like tr-TR-EmelNeural")
+    s.iris = str(raw.get("iris", {}).get("url", s.iris)).rstrip("/")
+    if not re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d{1,5}", s.iris):
+        raise ConfigError("iris.url must be http://127.0.0.1:<port>")
+    return s
+
+
+def avatar_path() -> Path | None:
+    p = config_dir() / "avatar.vrm"
+    return p if p.is_file() else None
+
+
+def open_tasks(s: Settings, timeout: float = 2.0) -> list[dict]:
+    """Today's open tasks from Iris on this computer (no token needed locally). [] if unavailable."""
+    try:
+        with urllib.request.urlopen(f"{s.iris}/api/tasks?state=open", timeout=timeout) as r:  # nosec B310 - loopback http, checked
+            data = json.loads(r.read())
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, list):
+        return []
+    return [{"title": str(t.get("title", ""))[:200], "priority": str(t.get("priority", ""))} for t in data[:20]
+            if isinstance(t, dict)]
+
+
+class Voice:
+    """Text to speech through edge-tts in another Python (kept out of Galatea's own dependencies)."""
+
+    def __init__(self, s: Settings, run=subprocess.run):
+        self.s = s
+        self.run = run
+        self.cache: OrderedDict[str, bytes] = OrderedDict()
+
+    @property
+    def available(self) -> bool:
+        return self.s.engine == "edge" and bool(self.s.python) and Path(self.s.python).is_file()
+
+    def say(self, text: str) -> bytes | None:
+        text = " ".join(text.split())[:MAX_SAY]
+        if not text or not self.available:
+            return None
+        key = hashlib.sha256(f"{self.s.voice}|{text}".encode()).hexdigest()
+        if key in self.cache:
+            self.cache.move_to_end(key)
+            return self.cache[key]
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "say.mp3"
+            r = self.run([self.s.python, "-m", "edge_tts", "--voice", self.s.voice, "--text", text,  # nosec B603
+                          "--write-media", str(out)], capture_output=True, timeout=30, check=False)
+            if r.returncode != 0 or not out.exists():
+                return None
+            audio = out.read_bytes()
+        self.cache[key] = audio
+        while len(self.cache) > 40:
+            self.cache.popitem(last=False)
+        return audio

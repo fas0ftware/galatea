@@ -87,14 +87,20 @@ def main(argv=None) -> int:
             print(json.dumps(hook_settings(command), indent=2))
         return 0
 
+    from . import config
     from .office import Office
     from .server import serve
+    try:
+        settings = config.load()
+    except config.ConfigError as exc:
+        print(f"galatea: {exc}", file=sys.stderr)
+        return 2
     office = Office()
     if getattr(args, "demo", False):
-        from .demo import run
-        serve(office, args.port, timers=False, extra=run)
+        from .demo import TASKS, run
+        serve(office, args.port, timers=False, extra=run, settings=settings, tasks=lambda: TASKS)
     else:
-        serve(office, getattr(args, "port", 8750))
+        serve(office, getattr(args, "port", 8750), settings=settings)
     return 0
 
 

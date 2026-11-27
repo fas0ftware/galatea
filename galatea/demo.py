@@ -17,6 +17,8 @@ SCRIPTS = {
                                 ("PreToolUse", "Task", "Explore"), ("SubagentStart", "", ""), ("SubagentStop", "", ""),
                                 ("PostToolUse", "Task", "Explore"), ("PreToolUse", "Edit", "web.rs")]),
 }
+TASKS = [{"title": "Turn the firewall on", "priority": "high"}, {"title": "Install the waiting updates", "priority": "default"},
+         {"title": "Close risky ports on the network", "priority": "default"}, {"title": "Push olympos", "priority": "default"}]
 TIMERS = [("cerberus-sweep", "running", "success"), ("olympos-tasks", "inactive", "success"),
           ("mnemosyne-backup", "inactive", "success"), ("chronos-remind", "inactive", "success"),
           ("themis", "inactive", "success"), ("hestia", "failed", "exit-code")]

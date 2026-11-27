@@ -1,7 +1,11 @@
 """The office page and its API, on 127.0.0.1 only.
 
     GET  /                 the office
+    GET  /assistant        the assistant (a 3D character that tells you what happened)
     GET  /api/office       who is doing what (JSON)
+    GET  /api/assistant    the assistant's settings and today's open tasks (from Iris)
+    GET  /api/say?text=    speech as mp3 when the edge voice is set up, else 204 (the page speaks itself)
+    GET  /avatar.vrm       your own character, if ~/.config/galatea/avatar.vrm exists
     POST /api/events       one event from the hook (JSON); refused from web pages
 """
 
@@ -14,12 +18,17 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import __version__
+from urllib.parse import parse_qs, urlsplit
+
+from . import config
 from .office import Office, read_timers
 
 STATIC = Path(__file__).resolve().parent / "static"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
          ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml"}
-CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; "
+# Audio from /api/say is played through a blob: URL; WebGL needs blob: images for VRM textures.
+CSP = ("default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' blob:; "
+       "media-src 'self' blob:; "
        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
 FIELDS = {"event": 40, "session": 16, "tool": 40, "detail": 60, "project": 40, "agent": 40}
 DEFAULT_PORT = 8750
@@ -38,7 +47,10 @@ def clean_event(body: object) -> dict | None:
     return out if out["event"] else None
 
 
-def make_handler(office: Office, port_ref: list):
+def make_handler(office: Office, port_ref: list, settings: config.Settings | None = None, voice: config.Voice | None = None,
+                 tasks=None):
+    settings = settings or config.Settings()
+    voice = voice or config.Voice(settings)
     class Handler(BaseHTTPRequestHandler):
         server_version = "Galatea"
         sys_version = ""
@@ -65,12 +77,31 @@ def make_handler(office: Office, port_ref: list):
         def do_GET(self):
             if not self.host_ok():
                 return self.js(403, {"error": "unexpected Host"})
-            path = self.path.split("?")[0]
+            parts = urlsplit(self.path)
+            path = parts.path
             if path == "/api/office":
                 return self.js(200, {"version": __version__, **office.view()})
-            name = "index.html" if path == "/" else path.removeprefix("/static/")
+            if path == "/api/assistant":
+                return self.js(200, {"version": __version__, "vrm": config.avatar_path() is not None,
+                                     "voice": "edge" if voice.available else "browser",
+                                     "tasks": tasks() if tasks else config.open_tasks(settings)})
+            if path == "/api/say":
+                text = parse_qs(parts.query).get("text", [""])[0]
+                audio = voice.say(text)
+                if audio is None:
+                    self.send_response(204)
+                    self.end_headers()
+                    return None
+                return self.send(200, audio, "audio/mpeg")
+            if path == "/avatar.vrm":
+                vrm = config.avatar_path()
+                if vrm is None:
+                    return self.js(404, {"error": "no avatar.vrm"})
+                return self.send(200, vrm.read_bytes(), "model/gltf-binary")
+            name = {"/": "index.html", "/assistant": "assistant.html"}.get(path) or path.removeprefix("/static/")
             file = (STATIC / name).resolve()
-            if (path == "/" or path.startswith("/static/")) and file.parent == STATIC and file.is_file() and file.suffix in TYPES:
+            if (path in ("/", "/assistant") or path.startswith("/static/")) and file.is_relative_to(STATIC) \
+                    and file.is_file() and file.suffix in TYPES:
                 return self.send(200, file.read_bytes(), TYPES[file.suffix])
             return self.js(404, {"error": "not found"})
 
@@ -108,8 +139,9 @@ def watch_timers(office: Office, stop: threading.Event, every: float = 5.0, read
         stop.wait(every)
 
 
-def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=None) -> None:
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port]))
+def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=None,
+          settings: config.Settings | None = None, tasks=None) -> None:
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks))
     srv.daemon_threads = True
     stop = threading.Event()
     if timers:
