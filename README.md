@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.1.0-blue)
+![Version](https://img.shields.io/badge/version-0.2.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -23,6 +23,32 @@ with a voice, is the next.
 ![The office, light theme](docs/office-light.png)
 
 </details>
+
+## The assistant
+
+`http://127.0.0.1:8750/assistant`: Galatea herself, in 3D. She breathes, blinks, follows your
+pointer with her eyes, and tells you what happened in the office: *"olympos has finished"*,
+*"mentor is waiting for you"*, *"hestia is stuck"*. Her mouth moves with her voice. On the side:
+today's open tasks from [Iris](https://github.com/fas0ftware/iris) (she greets you with them) and
+who is working right now. Type a sentence to make her say it.
+
+![Galatea, the assistant](docs/assistant.png)
+
+- **Her own body** is drawn from simple shapes in the page (original, no model file).
+- **Your own character:** put a VRM file (VRoid Studio exports one) at
+  `~/.config/galatea/avatar.vrm`; she then blinks, looks, smiles and speaks with that body.
+- **Voice:** the browser's own voice by default (nothing leaves the computer). For a neural voice,
+  set `[voice] engine = "edge"` and a Python that has `edge_tts` in `~/.config/galatea/config.toml`
+  (the sentences then go to Microsoft's speech service). Browsers start sound only after a click:
+  press **Turn sound on** once.
+
+```toml
+# ~/.config/galatea/config.toml (all optional)
+[voice]
+engine = "edge"
+python = "/path/to/Zarathustra_TTS/.venv/bin/python"
+name = "tr-TR-EmelNeural"
+```
 
 ## What you see
 
@@ -75,12 +101,11 @@ The hook runs on every Claude Code event, so it is built to be harmless:
 ## Roadmap
 
 - [x] 0.1 The office: Claude Code sessions and systemd timers, live
-- [ ] 0.2 The assistant: a 3D character (VRM, three.js) that blinks, breathes and looks around,
-      speaking with a neural voice ([Zarathustra](https://github.com/fas0ftware/Zarathustra_TTS))
-      with its mouth moving to the sound
+- [x] 0.2 The assistant: a 3D character (her own, or your VRM) that blinks, breathes and looks around,
+      and tells you when an agent finished, is waiting or is stuck; browser or neural voice, mouth
+      moving to the sound
 - [ ] 0.3 Talking to it: Claude, with read access to [Olympos](https://github.com/fas0ftware/olympos),
       [Iris](https://github.com/fas0ftware/iris) tasks and the office
-- [ ] 0.4 It tells you when an agent finished or is waiting for you
 
 ## Tests
 
@@ -92,3 +117,10 @@ python -m pytest -q
 ## License
 
 [MIT](LICENSE)
+
+## Third-party code
+
+`galatea/static/vendor/` holds [three.js](https://threejs.org) 0.187 and
+[@pixiv/three-vrm](https://github.com/pixiv/three-vrm) 3.6 (both MIT, licenses next to them), served
+from this computer so the page needs nothing from the internet. Their `import "three"` lines are
+rewritten to relative paths so no inline import map is needed under the strict CSP.

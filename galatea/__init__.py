@@ -1,3 +1,3 @@
 """Galatea: watch your agents work, and (later) an assistant that talks."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

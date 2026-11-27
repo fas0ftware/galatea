@@ -1,6 +1,6 @@
 [project]
 name = "galatea"
-version = "0.1.0"
+version = "0.2.0"
 description = "Watch your agents work: Claude Code sessions and timers in a small office"
 readme = "README.md"
 license = "MIT"

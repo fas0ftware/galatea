@@ -196,3 +196,57 @@ def test_apply_settings_keeps_other_hooks_and_is_idempotent(tmp_path):
     assert (tmp_path / "settings.json.galatea-backup").exists()
     assert apply_settings(path, "/h/galatea-hook || true") == 0
     assert len(json.loads(path.read_text())["hooks"]["Stop"]) == 2
+
+
+# --- the assistant ---------------------------------------------------------------------------
+
+from galatea import config  # noqa: E402
+
+
+def test_config_defaults_and_checks(tmp_path):
+    assert config.load(tmp_path / "none.toml").engine == "browser"
+    f = tmp_path / "c.toml"
+    f.write_text('[voice]\nengine = "edge"\npython = "/x/python"\nname = "en-GB-SoniaNeural"\n')
+    s = config.load(f)
+    assert (s.engine, s.voice) == ("edge", "en-GB-SoniaNeural")
+    for bad in ('[voice]\nengine = "cloud"\n', '[voice]\nname = "x; rm -rf"\n', '[iris]\nurl = "http://10.0.0.2:8090"\n'):
+        f.write_text(bad)
+        with pytest.raises(config.ConfigError):
+            config.load(f)
+
+
+def test_voice_runs_edge_tts_with_an_argument_list_and_caches(tmp_path):
+    py = tmp_path / "python"
+    py.write_text("")
+    calls = []
+
+    def run(args, **kw):
+        calls.append(args)
+        Path(args[args.index("--write-media") + 1]).write_bytes(b"ID3fake")
+        return subprocess.CompletedProcess(args, 0, b"", b"")
+
+    v = config.Voice(config.Settings(engine="edge", python=str(py)), run=run)
+    assert v.say("Merhaba;  $(rm -rf ~)") == b"ID3fake"
+    assert calls[0][:3] == [str(py), "-m", "edge_tts"] and calls[0][calls[0].index("--text") + 1] == "Merhaba; $(rm -rf ~)"
+    v.say("Merhaba;  $(rm -rf ~)")
+    assert len(calls) == 1, "cached"
+    assert config.Voice(config.Settings(), run=run).say("x") is None, "browser voice: the page speaks"
+
+
+def test_assistant_endpoints(server, tmp_path, monkeypatch):
+    base, _ = server
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    st, body, _ = call(f"{base}/api/assistant")
+    data = json.loads(body)
+    assert st == 200 and data["vrm"] is False and data["voice"] == "browser" and isinstance(data["tasks"], list)
+    assert call(f"{base}/api/say?text=hello")[0] == 204
+    assert call(f"{base}/avatar.vrm")[0] == 404
+    (tmp_path / "galatea").mkdir()
+    (tmp_path / "galatea" / "avatar.vrm").write_bytes(b"glTF")
+    st, body, headers = call(f"{base}/avatar.vrm")
+    assert st == 200 and body == b"glTF" and headers["Content-Type"] == "model/gltf-binary"
+    st, page, _ = call(f"{base}/assistant")
+    assert st == 200 and b"assistant.js" in page
+    assert call(f"{base}/static/vendor/three/three.module.js")[0] == 200
+    assert call(f"{base}/static/vendor/../../server.py")[0] == 404
+    assert call(f"{base}/static/vendor/three/LICENSE")[0] == 404, "only page files are served"
