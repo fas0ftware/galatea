@@ -25,6 +25,29 @@ def hook_settings(command: str) -> dict:
     return {"hooks": {e: entry for e in HOOK_EVENTS}}
 
 
+def apply_settings(path: Path, command: str) -> int:
+    """Add the Galatea hook to every event in a Claude Code settings file, next to the hooks
+    already there. Keeps a backup (settings.json.galatea-backup). Returns how many were added."""
+    data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if not isinstance(data, dict):
+        raise ValueError(f"{path} is not a JSON object")
+    hooks = data.setdefault("hooks", {})
+    added = 0
+    for event, entries in hook_settings(command)["hooks"].items():
+        current = hooks.setdefault(event, [])
+        if any(h.get("command") == command for m in current for h in m.get("hooks", [])):
+            continue
+        current.extend(entries)
+        added += 1
+    if added:
+        if path.exists():
+            shutil.copyfile(path, path.with_name(path.name + ".galatea-backup"))
+        tmp = path.with_name(path.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, path)
+    return added
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="galatea", description="Watch your agents work.")
     p.add_argument("--version", action="version", version=f"galatea {__version__}")
@@ -33,7 +56,9 @@ def main(argv=None) -> int:
     sv.add_argument("--port", type=int, default=8750)
     sv.add_argument("--demo", action="store_true", help="made-up sessions instead of real ones")
     sub.add_parser("hook")
-    sub.add_parser("install-hook")
+    ih = sub.add_parser("install-hook")
+    ih.add_argument("--apply", action="store_true",
+                    help="also add the hooks to ~/.claude/settings.json (a backup is kept; other hooks stay)")
     args = p.parse_args(argv)
 
     if args.cmd == "hook":
@@ -50,8 +75,16 @@ def main(argv=None) -> int:
         os.chmod(target, 0o700)   # only you run it
         # "|| true": the hook can never block or fail a tool call, even if Python itself is missing.
         command = f"{target} || true"
-        print(f"Hook installed: {target}\nAdd these to ~/.claude/settings.json (next to any hooks already there):\n")
-        print(json.dumps(hook_settings(command), indent=2))
+        print(f"Hook installed: {target}")
+        if args.apply:
+            settings = Path.home() / ".claude" / "settings.json"
+            n = apply_settings(settings, command)
+            print(f"{settings}: added to {n} event(s), other hooks kept"
+                  + (f" (backup: {settings.name}.galatea-backup)" if n else " (already there)")
+                  + ". New Claude Code sessions use it; open /hooks once to reload a running one.")
+        else:
+            print("Add these to ~/.claude/settings.json (next to any hooks already there), or run with --apply:\n")
+            print(json.dumps(hook_settings(command), indent=2))
         return 0
 
     from .office import Office

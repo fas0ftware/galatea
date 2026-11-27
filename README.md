@@ -48,7 +48,8 @@ who is waiting for you and who is idle.
 python -m galatea serve --demo      # a made-up office, nothing else needed
 python -m galatea serve             # the real one, on http://127.0.0.1:8750
 python -m galatea install-hook      # copies the hook to ~/.local/bin/galatea-hook and prints
-                                    # the hook settings to add to ~/.claude/settings.json
+                                    # the hook settings for ~/.claude/settings.json
+python -m galatea install-hook --apply   # ...and adds them there itself (backup kept)
 ```
 
 The hook settings go **next to** any hooks already there (another tool's hooks keep working).

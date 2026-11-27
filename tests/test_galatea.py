@@ -182,3 +182,17 @@ def test_events_refused_from_pages_and_foreign_hosts(server):
     assert call(f"{base}/api/office", headers={"Host": "rebound.example:80"})[0] == 403
     assert call(f"{base}/api/events", b"x" * 5000, {}, "POST")[0] == 413
     assert call(f"{base}/api/events", b"nope", {}, "POST")[0] == 400
+
+
+def test_apply_settings_keeps_other_hooks_and_is_idempotent(tmp_path):
+    from galatea.__main__ import apply_settings
+    path = tmp_path / "settings.json"
+    other = {"matcher": "", "hooks": [{"type": "command", "command": "node other.js", "timeout": 5}]}
+    path.write_text(json.dumps({"theme": "dark", "hooks": {"Stop": [other]}, "permissions": {"allow": ["Bash(x)"]}}))
+    assert apply_settings(path, "/h/galatea-hook || true") == 12
+    data = json.loads(path.read_text())
+    assert data["theme"] == "dark" and data["permissions"] == {"allow": ["Bash(x)"]}
+    assert data["hooks"]["Stop"][0] == other and data["hooks"]["Stop"][1]["hooks"][0]["command"] == "/h/galatea-hook || true"
+    assert (tmp_path / "settings.json.galatea-backup").exists()
+    assert apply_settings(path, "/h/galatea-hook || true") == 0
+    assert len(json.loads(path.read_text())["hooks"]["Stop"]) == 2
