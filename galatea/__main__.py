@@ -1,0 +1,69 @@
+"""python -m galatea [serve | hook | install-hook]
+
+    serve [--port P] [--demo]   the office on http://127.0.0.1:8750
+    hook                        read one Claude Code hook event on stdin and pass it on (always exits 0)
+    install-hook                copy the hook to ~/.local/bin/galatea-hook and print the settings to add
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import sys
+from pathlib import Path
+
+from . import __version__
+
+HOOK_EVENTS = ["SessionStart", "SessionEnd", "UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
+               "Stop", "SubagentStart", "SubagentStop", "Notification", "PermissionRequest", "PreCompact"]
+
+
+def hook_settings(command: str) -> dict:
+    entry = [{"matcher": "", "hooks": [{"type": "command", "command": command, "timeout": 2}]}]
+    return {"hooks": {e: entry for e in HOOK_EVENTS}}
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="galatea", description="Watch your agents work.")
+    p.add_argument("--version", action="version", version=f"galatea {__version__}")
+    sub = p.add_subparsers(dest="cmd")
+    sv = sub.add_parser("serve")
+    sv.add_argument("--port", type=int, default=8750)
+    sv.add_argument("--demo", action="store_true", help="made-up sessions instead of real ones")
+    sub.add_parser("hook")
+    sub.add_parser("install-hook")
+    args = p.parse_args(argv)
+
+    if args.cmd == "hook":
+        from .hook import main as hook_main
+        return hook_main()
+
+    if args.cmd == "install-hook":
+        target = Path.home() / ".local" / "bin" / "galatea-hook"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(Path(__file__).with_name("hook.py"), target)
+        text = target.read_text()
+        if not text.startswith("#!"):
+            target.write_text("#!/usr/bin/env python3\n" + text)
+        os.chmod(target, 0o700)   # only you run it
+        # "|| true": the hook can never block or fail a tool call, even if Python itself is missing.
+        command = f"{target} || true"
+        print(f"Hook installed: {target}\nAdd these to ~/.claude/settings.json (next to any hooks already there):\n")
+        print(json.dumps(hook_settings(command), indent=2))
+        return 0
+
+    from .office import Office
+    from .server import serve
+    office = Office()
+    if getattr(args, "demo", False):
+        from .demo import run
+        serve(office, args.port, timers=False, extra=run)
+    else:
+        serve(office, getattr(args, "port", 8750))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
