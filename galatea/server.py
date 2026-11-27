@@ -7,6 +7,8 @@
     GET  /api/say?text=    speech as mp3 when the edge voice is set up, else 204 (the page speaks itself)
     GET  /avatar.vrm       your own character, if ~/.config/galatea/avatar.vrm exists
     POST /api/events       one event from the hook (JSON); refused from web pages
+    POST /api/chat         {"text"}: Claude's answer, streamed as plain text; only from Galatea's own page
+    POST /api/chat/reset   forget the conversation
 """
 
 from __future__ import annotations
@@ -20,6 +22,7 @@ from pathlib import Path
 from . import __version__
 from urllib.parse import parse_qs, urlsplit
 
+from . import chat as chatmod
 from . import config
 from .office import Office, read_timers
 
@@ -48,9 +51,11 @@ def clean_event(body: object) -> dict | None:
 
 
 def make_handler(office: Office, port_ref: list, settings: config.Settings | None = None, voice: config.Voice | None = None,
-                 tasks=None):
+                 tasks=None, chat: chatmod.Chat | None = None):
     settings = settings or config.Settings()
     voice = voice or config.Voice(settings)
+    tasks = tasks or (lambda: config.open_tasks(settings))
+    chat = chat or chatmod.Chat(office.view, tasks, settings.lang)
     class Handler(BaseHTTPRequestHandler):
         server_version = "Galatea"
         sys_version = ""
@@ -84,7 +89,7 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
             if path == "/api/assistant":
                 return self.js(200, {"version": __version__, "vrm": config.avatar_path() is not None,
                                      "voice": "edge" if voice.available else "browser",
-                                     "tasks": tasks() if tasks else config.open_tasks(settings)})
+                                     "chat": chat.available, "lang": chat.lang, "tasks": tasks()})
             if path == "/api/say":
                 text = parse_qs(parts.query).get("text", [""])[0]
                 audio = voice.say(text)
@@ -105,9 +110,53 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
                 return self.send(200, file.read_bytes(), TYPES[file.suffix])
             return self.js(404, {"error": "not found"})
 
+        def same_page(self) -> bool:
+            """A POST from Galatea's own page: its Origin, and JSON (a form on another site can send neither)."""
+            port = self.server.server_address[1]
+            return self.headers.get("Origin") in (f"http://127.0.0.1:{port}", f"http://localhost:{port}") and \
+                self.headers.get("Content-Type", "").split(";")[0].strip() == "application/json"
+
+        def body(self, limit: int):
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                return None
+            if not 0 < length <= limit:
+                return None
+            try:
+                return json.loads(self.rfile.read(length))
+            except (json.JSONDecodeError, UnicodeDecodeError):
+                return None
+
+        def do_chat(self):
+            if not self.same_page():
+                return self.js(403, {"error": "only Galatea's own page can talk to her"})
+            if self.path == "/api/chat/reset":
+                chat.reset()
+                return self.js(200, {"ok": True})
+            body = self.body(4096)
+            text = body.get("text") if isinstance(body, dict) else None
+            if not isinstance(text, str) or not text.strip():
+                return self.js(400, {"error": "send {\"text\": ...}"})
+            # Streamed: no Content-Length, the connection closes at the end (HTTP/1.0).
+            self.send_response(200)
+            for k, v in (("Content-Type", "text/plain; charset=utf-8"), ("Content-Security-Policy", CSP),
+                         ("X-Content-Type-Options", "nosniff"), ("Cache-Control", "no-store")):
+                self.send_header(k, v)
+            self.end_headers()
+            try:
+                for piece in chat.ask(text):
+                    self.wfile.write(piece.encode())
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # the page went away
+            return None
+
         def do_POST(self):
             if not self.host_ok():
                 return self.js(403, {"error": "unexpected Host"})
+            if self.path in ("/api/chat", "/api/chat/reset"):
+                return self.do_chat()
             if self.path != "/api/events":
                 return self.js(404, {"error": "not found"})
             if self.headers.get("Origin"):          # web pages may not post events (CSRF)

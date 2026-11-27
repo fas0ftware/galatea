@@ -1,11 +1,15 @@
 [project]
 name = "galatea"
-version = "0.2.0"
+version = "0.3.0"
 description = "Watch your agents work: Claude Code sessions and timers in a small office"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = []
+
+[project.optional-dependencies]
+# Talking to Galatea (0.3); everything else is standard library only
+chat = ["anthropic>=2.14"]
 
 [project.scripts]
 galatea = "galatea.__main__:main"

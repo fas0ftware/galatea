@@ -9,6 +9,9 @@
     [iris]
     url = "http://127.0.0.1:8090" # for today's tasks in the greeting (this computer only)
 
+    [assistant]
+    lang = "tr"                   # "tr" or "en": the language Galatea answers in when you talk to her
+
 Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
 """
 
@@ -40,6 +43,7 @@ class Settings:
     python: str = ""
     voice: str = "tr-TR-EmelNeural"
     iris: str = "http://127.0.0.1:8090"
+    lang: str = "tr"
 
 
 class ConfigError(ValueError):
@@ -66,6 +70,9 @@ def load(path: Path | None = None) -> Settings:
     s.iris = str(raw.get("iris", {}).get("url", s.iris)).rstrip("/")
     if not re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d{1,5}", s.iris):
         raise ConfigError("iris.url must be http://127.0.0.1:<port>")
+    s.lang = str(raw.get("assistant", {}).get("lang", s.lang))
+    if s.lang not in ("tr", "en"):
+        raise ConfigError('assistant.lang must be "tr" or "en"')
     return s
 
 

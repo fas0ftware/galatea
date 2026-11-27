@@ -5,6 +5,8 @@ Description=Galatea: the office where your agents work (http://127.0.0.1:8750)
 # Edit to where your checkout is.
 WorkingDirectory=%h/projects/galatea
 ExecStart=/usr/bin/python3 -m galatea serve
+# To talk to her (0.3), use the venv that has the Anthropic SDK instead:
+# ExecStart=%h/projects/galatea/.venv/bin/python -m galatea serve
 Restart=always
 RestartSec=10
 

@@ -25,9 +25,12 @@
       <ul id="today" class="plain"></ul>
       <h2 id="office-title"></h2>
       <ul id="office-now" class="plain"></ul>
+      <div class="chat-head"><h2 id="chat-title" hidden></h2><button id="chat-reset" class="linkish" type="button" hidden></button></div>
+      <ol id="chat" class="chat" aria-live="polite"></ol>
       <form id="say-form" class="say">
         <label for="say" id="say-label"></label>
         <div class="row"><input id="say" maxlength="300" autocomplete="off"><button id="say-btn" type="submit"></button></div>
+        <p id="chat-note" class="note muted"></p>
       </form>
     </aside>
   </main>

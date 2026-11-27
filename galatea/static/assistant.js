@@ -8,6 +8,9 @@ const TR = (navigator.language || "").toLowerCase().startsWith("tr");
 const T = TR ? {
   tag: "asistanın", office: "Ofis", unmute: "Sesi aç", today: "Bugünün işleri", now: "Ofiste şimdi",
   nothing: "Açık iş yok.", empty: "Ofis sessiz.", sayLabel: "Bir şey söylet", say: "Söyle",
+  askLabel: "Galatea'ya sor", ask: "Sor", chatTitle: "Sohbet", thinking: "düşünüyor…", reset: "Yeni sohbet",
+  chatNote: "Sorun ve ofisin özeti (ajan adları, ne yaptıkları, iş başlıkları) cevap için Claude'a gider.",
+  placeholder: "Ofiste neler oluyor?",
   hello: (n, first) => (n ? `Merhaba! Bugün ${n} açık iş var. İlki: ${first}.` : "Merhaba! Bugün açık iş yok, ofisi izliyorum."),
   done: (n) => `${n} işini bitirdi.`, waiting: (n) => `${n} seni bekliyor.`, stuck: (n) => `${n} takıldı, bir bakmak isteyebilirsin.`,
   states: { thinking: "düşünüyor", reading: "okuyor", searching: "arıyor", writing: "yazıyor", running: "çalıştırıyor",
@@ -16,6 +19,9 @@ const T = TR ? {
 } : {
   tag: "your assistant", office: "Office", unmute: "Turn sound on", today: "Today's tasks", now: "In the office now",
   nothing: "Nothing open.", empty: "The office is quiet.", sayLabel: "Make her say something", say: "Say",
+  askLabel: "Ask Galatea", ask: "Ask", chatTitle: "Conversation", thinking: "thinking…", reset: "New conversation",
+  chatNote: "Your question and a summary of the office (agent names, what they do, task titles) go to Claude for the answer.",
+  placeholder: "What is happening in the office?",
   hello: (n, first) => (n ? `Hello! You have ${n} open tasks today. The first: ${first}.` : "Hello! Nothing open today; I am watching the office."),
   done: (n) => `${n} has finished.`, waiting: (n) => `${n} is waiting for you.`, stuck: (n) => `${n} is stuck; you may want to look.`,
   states: { thinking: "thinking", reading: "reading", searching: "searching", writing: "writing", running: "running",
@@ -179,6 +185,7 @@ async function loadAssistant() {
   try {
     const info = await (await fetch("/api/assistant")).json();
     tasks = info.tasks || [];
+    chatMode(Boolean(info.chat));
     $("today").replaceChildren(...(tasks.length
       ? tasks.slice(0, 8).map((t) => li(t.priority === "high" || t.priority === "urgent" ? "urgent" : "", ["", t.title]))
       : [li("muted", ["", T.nothing])]));
@@ -193,12 +200,87 @@ async function loadAssistant() {
   } catch { /* the stage still works */ }
 }
 
+// --- talking (Galatea 0.3): the answer streams in; each finished sentence is spoken right away --
+let canChat = false;
+function bubble(cls, text) {
+  const el = document.createElement("li");
+  el.className = cls;
+  el.textContent = text;
+  $("chat").append(el);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return el;
+}
+
+async function ask(question) {
+  $("chat-title").hidden = false;
+  $("chat-reset").hidden = false;
+  bubble("me", question);
+  const her = bubble("her thinking", T.thinking);
+  $("say-btn").disabled = true;
+  if (!speaking) body.mood("thinking");
+  let all = "", pending = "";
+  const flush = (force) => {
+    // speak whole sentences as soon as they are complete
+    const re = /^[\s\S]*?[.!?…](?=\s|$)/;
+    let m;
+    while ((m = pending.match(re)) && (force || m[0].length < pending.length)) {
+      const sentence = m[0].trim();
+      pending = pending.slice(m[0].length);
+      if (sentence) speak(sentence);
+    }
+    if (force && pending.trim()) { speak(pending.trim()); pending = ""; }
+  };
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: question }) });
+    if (!r.ok || !r.body) throw new Error(`HTTP ${r.status}`);
+    const reader = r.body.getReader();
+    const dec = new TextDecoder();
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const piece = dec.decode(value, { stream: true });
+      all += piece;
+      pending += piece;
+      her.classList.remove("thinking");
+      her.textContent = all;
+      $("chat").scrollTop = $("chat").scrollHeight;
+      flush(false);
+    }
+    flush(true);
+    if (!all.trim()) her.remove();
+  } catch {
+    her.classList.remove("thinking");
+    her.textContent = TR ? "Galatea'ya ulaşılamadı." : "Could not reach Galatea.";
+  } finally {
+    $("say-btn").disabled = false;
+    if (!speaking) body.mood("idle");
+  }
+}
+
 $("say-form").addEventListener("submit", (ev) => {
   ev.preventDefault();
   const text = $("say").value.trim();
-  if (text) speak(text);
   $("say").value = "";
+  if (!text) return;
+  if (canChat) ask(text); else speak(text);
 });
+
+$("chat-reset").addEventListener("click", async () => {
+  try { await fetch("/api/chat/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); } catch { /* ignore */ }
+  $("chat").replaceChildren();
+  $("chat-title").hidden = true;
+  $("chat-reset").hidden = true;
+});
+
+function chatMode(on) {
+  canChat = on;
+  $("say-label").textContent = on ? T.askLabel : T.sayLabel;
+  $("say-btn").textContent = on ? T.ask : T.say;
+  $("say").placeholder = on ? T.placeholder : "";
+  $("chat-note").textContent = on ? T.chatNote : "";
+  $("chat-title").textContent = T.chatTitle;
+  $("chat-reset").textContent = T.reset;
+}
 
 // --- go ---------------------------------------------------------------------------------------
 $("tag").textContent = T.tag;

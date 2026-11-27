@@ -30,7 +30,14 @@ with a voice, is the next.
 pointer with her eyes, and tells you what happened in the office: *"olympos has finished"*,
 *"mentor is waiting for you"*, *"hestia is stuck"*. Her mouth moves with her voice. On the side:
 today's open tasks from [Iris](https://github.com/fas0ftware/iris) (she greets you with them) and
-who is working right now. Type a sentence to make her say it.
+who is working right now.
+
+**Talk to her** (0.3): ask *"what is happening in the office?"*, *"which job is stuck?"*, *"what should I
+do first today?"*. Claude (`claude-opus-5-5`) answers in one to three spoken sentences, from the
+office as it is right now; the answer streams in and she says each sentence as soon as it is
+complete. Without the setup below the box simply makes her say what you type.
+
+![Asking Galatea what is happening in the office (demo data, a fake answer)](docs/talking.png)
 
 ![Galatea, the assistant](docs/assistant.png)
 
@@ -81,6 +88,28 @@ python -m galatea install-hook --apply   # ...and adds them there itself (backup
 The hook settings go **next to** any hooks already there (another tool's hooks keep working).
 To keep the office open all the time: `contrib/galatea.service` (a systemd user service).
 
+### Turning on talking
+
+```bash
+cd galatea && python3 -m venv .venv && .venv/bin/pip install ".[chat]"   # the Anthropic SDK, only for talking
+install -m 600 /dev/null ~/.config/galatea/env                            # a file only you can read
+echo 'ANTHROPIC_API_KEY=sk-ant-...' >> ~/.config/galatea/env              # your key, never in git
+.venv/bin/python -m galatea serve
+```
+
+Without an `env` file the SDK's own sign-in (`ant auth login`) is used if you have one. Galatea
+refuses an `env` file that others can read. `[assistant] lang = "en"` in `config.toml` makes her
+answer in English (default Turkish).
+
+**What goes to Claude** with each question: the question, the conversation so far (in memory only,
+the last 8 turns, forgotten on **New conversation** or restart), and a short status of what the page
+already shows: agent names (project folder names), what they are doing, the file name or first
+command word the hook kept, your timers' names and whether they failed, and today's open task
+titles from Iris. Never file contents, prompts or full paths: the office does not have them.
+Only Galatea's own page can ask (`Origin` and JSON are checked), so other web sites cannot spend
+your key. If Claude declines a question, the API retries on a fallback model
+(`fallbacks: "default"`).
+
 ## Privacy and safety
 
 The hook runs on every Claude Code event, so it is built to be harmless:
@@ -104,8 +133,9 @@ The hook runs on every Claude Code event, so it is built to be harmless:
 - [x] 0.2 The assistant: a 3D character (her own, or your VRM) that blinks, breathes and looks around,
       and tells you when an agent finished, is waiting or is stuck; browser or neural voice, mouth
       moving to the sound
-- [ ] 0.3 Talking to it: Claude, with read access to [Olympos](https://github.com/fas0ftware/olympos),
-      [Iris](https://github.com/fas0ftware/iris) tasks and the office
+- [x] 0.3 Talking to her: Claude answers from the office, your timers and [Iris](https://github.com/fas0ftware/iris)
+      tasks, streamed and spoken sentence by sentence
+- [ ] 0.4 [Olympos](https://github.com/fas0ftware/olympos) in her answers (projects, CI, backups); a push-to-talk microphone
 
 ## Tests
 
