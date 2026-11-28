@@ -37,6 +37,11 @@ do first today?"*. Claude (`claude-opus-5-5`) answers in one to three spoken sen
 office as it is right now; the answer streams in and she says each sentence as soon as it is
 complete. Without the setup below the box simply makes her say what you type.
 
+**Ask out loud** (0.4): hold the 🎤 button, speak, let go; your words go in as the question. When
+[Olympos](https://github.com/fas0ftware/olympos) runs (`python -m olympos serve`), she also knows
+how your projects, CI, backups and security checks are doing: *"is anything broken?"*,
+*"did the backup run?"*.
+
 ![Asking Galatea what is happening in the office (demo data, a fake answer)](docs/talking.png)
 
 ![Galatea, the assistant](docs/assistant.png)
@@ -110,6 +115,16 @@ Only Galatea's own page can ask (`Origin` and JSON are checked), so other web si
 your key. If Claude declines a question, the API retries on a fallback model
 (`fallbacks: "default"`).
 
+**With Olympos** (asked at most once a minute on `127.0.0.1:8746`): its overall level, the counts
+(problems, warnings, projects, failing CI, open PRs), the names of projects with uncommitted or
+unpushed work, and up to 8 of its findings that need attention, with long paths shortened to
+their last part. `[olympos] url = ""` in `config.toml` leaves Olympos out.
+
+**The microphone** uses the browser's own speech recognition, so where your voice goes depends on
+the browser: Chrome sends it to Google to turn it into text. The first press only says so; the
+second starts listening. The button is hidden in browsers without speech recognition (Firefox):
+type there instead.
+
 ## Privacy and safety
 
 The hook runs on every Claude Code event, so it is built to be harmless:
@@ -135,7 +150,9 @@ The hook runs on every Claude Code event, so it is built to be harmless:
       moving to the sound
 - [x] 0.3 Talking to her: Claude answers from the office, your timers and [Iris](https://github.com/fas0ftware/iris)
       tasks, streamed and spoken sentence by sentence
-- [ ] 0.4 [Olympos](https://github.com/fas0ftware/olympos) in her answers (projects, CI, backups); a push-to-talk microphone
+- [x] 0.4 [Olympos](https://github.com/fas0ftware/olympos) in her answers (projects, CI, backups, security
+      checks); a push-to-talk microphone
+- [ ] 0.5 Speech recognition on this computer (no audio leaves it); she waves and nods with a VRM body
 
 ## Tests
 
