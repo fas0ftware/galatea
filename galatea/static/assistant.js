@@ -11,6 +11,9 @@ const T = TR ? {
   askLabel: "Galatea'ya sor", ask: "Sor", chatTitle: "Sohbet", thinking: "düşünüyor…", reset: "Yeni sohbet",
   chatNote: "Sorun ve ofisin özeti (ajan adları, ne yaptıkları, iş başlıkları) cevap için Claude'a gider.",
   placeholder: "Ofiste neler oluyor?",
+  mic: "🎤", micLabel: "Basılı tut ve konuş", listening: "dinliyorum…",
+  micNote: "Mikrofon tarayıcının ses tanımasını kullanır: Chrome'da sesin metne çevrilmek için Google'a gider. Kabul ediyorsan düğmeye tekrar bas.",
+  micDenied: "Mikrofon izni verilmedi.", micNothing: "Seni duyamadım, bir daha dener misin?",
   hello: (n, first) => (n ? `Merhaba! Bugün ${n} açık iş var. İlki: ${first}.` : "Merhaba! Bugün açık iş yok, ofisi izliyorum."),
   done: (n) => `${n} işini bitirdi.`, waiting: (n) => `${n} seni bekliyor.`, stuck: (n) => `${n} takıldı, bir bakmak isteyebilirsin.`,
   states: { thinking: "düşünüyor", reading: "okuyor", searching: "arıyor", writing: "yazıyor", running: "çalıştırıyor",
@@ -22,6 +25,9 @@ const T = TR ? {
   askLabel: "Ask Galatea", ask: "Ask", chatTitle: "Conversation", thinking: "thinking…", reset: "New conversation",
   chatNote: "Your question and a summary of the office (agent names, what they do, task titles) go to Claude for the answer.",
   placeholder: "What is happening in the office?",
+  mic: "🎤", micLabel: "Hold and speak", listening: "listening…",
+  micNote: "The microphone uses the browser's speech recognition: in Chrome your voice goes to Google to become text. If that is fine, press the button again.",
+  micDenied: "Microphone permission was not given.", micNothing: "I could not hear you; could you try again?",
   hello: (n, first) => (n ? `Hello! You have ${n} open tasks today. The first: ${first}.` : "Hello! Nothing open today; I am watching the office."),
   done: (n) => `${n} has finished.`, waiting: (n) => `${n} is waiting for you.`, stuck: (n) => `${n} is stuck; you may want to look.`,
   states: { thinking: "thinking", reading: "reading", searching: "searching", writing: "writing", running: "running",
@@ -272,8 +278,75 @@ $("chat-reset").addEventListener("click", async () => {
   $("chat-reset").hidden = true;
 });
 
+// --- push to talk (Galatea 0.4): hold the button, speak, let go; the words go in as a question ----
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, heard = "", micAgreed = false;
+try { micAgreed = localStorage.getItem("galatea-mic") === "yes"; } catch { /* private mode */ }
+
+function hush() {
+  // pressing the button interrupts her, like it would a person
+  queue.length = 0;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function listen() {
+  if (rec || !canChat) return;
+  if (!micAgreed) {
+    micAgreed = true;   // the second press means yes
+    try { localStorage.setItem("galatea-mic", "yes"); } catch { /* fine */ }
+    $("chat-note").textContent = T.micNote;
+    return;
+  }
+  hush();
+  $("chat-note").textContent = T.chatNote;
+  heard = "";
+  rec = new Recognition();
+  rec.lang = T.lang;
+  rec.interimResults = true;
+  rec.continuous = true;
+  rec.onresult = (ev) => {
+    heard = Array.from(ev.results, (r) => r[0].transcript).join(" ").replace(/\s+/g, " ").trim();
+    $("say").value = heard;
+  };
+  rec.onerror = (ev) => {
+    if (ev.error === "not-allowed" || ev.error === "service-not-allowed") $("chat-note").textContent = T.micDenied;
+    else if (ev.error === "no-speech") $("chat-note").textContent = T.micNothing;
+  };
+  rec.onend = () => {
+    $("mic").classList.remove("on");
+    $("say").placeholder = T.placeholder;
+    rec = null;
+    const text = heard.trim();
+    heard = "";
+    $("say").value = "";
+    if (text) ask(text.slice(0, 300));
+    else if (!speaking) body.mood("idle");
+  };
+  $("mic").classList.add("on");
+  $("say").value = "";
+  $("say").placeholder = T.listening;
+  body.mood("thinking");
+  try { rec.start(); } catch { rec = null; $("mic").classList.remove("on"); }
+}
+
+function stopListening() {
+  if (rec) rec.stop();   // onend sends what was heard
+}
+
+$("mic").addEventListener("pointerdown", (ev) => { ev.preventDefault(); $("mic").setPointerCapture?.(ev.pointerId); listen(); });
+$("mic").addEventListener("pointerup", stopListening);
+$("mic").addEventListener("pointercancel", stopListening);
+$("mic").addEventListener("keydown", (ev) => {
+  if ((ev.key === " " || ev.key === "Enter") && !ev.repeat) { ev.preventDefault(); listen(); }
+});
+$("mic").addEventListener("keyup", (ev) => { if (ev.key === " " || ev.key === "Enter") stopListening(); });
+
 function chatMode(on) {
   canChat = on;
+  $("mic").hidden = !(on && Recognition);
+  $("mic").textContent = T.mic;
+  $("mic").title = T.micLabel;
+  $("mic").setAttribute("aria-label", T.micLabel);
   $("say-label").textContent = on ? T.askLabel : T.sayLabel;
   $("say-btn").textContent = on ? T.ask : T.say;
   $("say").placeholder = on ? T.placeholder : "";

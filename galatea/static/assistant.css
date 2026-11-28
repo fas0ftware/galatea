@@ -38,3 +38,9 @@ a.pill:hover { border-color: var(--accent); }
 .linkish { font: inherit; font-size: 13px; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 0; }
 .linkish:hover { color: var(--accent); }
 .linkish[hidden] { display: none; }
+.say .mic { background: var(--raised); color: var(--text); border-color: var(--line); padding: .45rem .7rem; touch-action: none;
+  user-select: none; }
+.say .mic[hidden] { display: none; }
+.say .mic.on { background: var(--now); border-color: var(--now); color: var(--bg); animation: listen 1.2s ease-in-out infinite; }
+@keyframes listen { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--now) 30%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .say .mic.on { animation: none; } }
