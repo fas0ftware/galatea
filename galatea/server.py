@@ -24,6 +24,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import chat as chatmod
 from . import config
+from .olympos import Olympos
 from .office import Office, read_timers
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -55,7 +56,7 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
     settings = settings or config.Settings()
     voice = voice or config.Voice(settings)
     tasks = tasks or (lambda: config.open_tasks(settings))
-    chat = chat or chatmod.Chat(office.view, tasks, settings.lang)
+    chat = chat or chatmod.Chat(office.view, tasks, settings.lang, extra=Olympos(settings.olympos))
     class Handler(BaseHTTPRequestHandler):
         server_version = "Galatea"
         sys_version = ""

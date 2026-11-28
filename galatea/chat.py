@@ -12,7 +12,8 @@ What goes to Claude with each question: the question, the conversation so far (k
 only, the last few turns), and a short status: the office (agent names, what they are doing,
 project folder names, file names and first command words the hook already trimmed), today's open
 tasks from Iris (titles) and your timers (names and whether they failed). No file contents,
-prompts or full paths: the office never has them.
+prompts or full paths: the office never has them. If Olympos runs, also its overall level, counts
+and the findings that need attention (see olympos.py).
 """
 
 from __future__ import annotations
@@ -40,7 +41,8 @@ SYSTEM = {
         "- Cevapların yüksek sesle okunacak: kısa ve konuşur gibi yaz, genelde 1-3 cümle. Markdown, liste, kod bloğu, "
         "emoji kullanma.\n"
         "- Her sorunun başında <durum> içinde ofisin o anki hâli var. Ofis, işler ve zamanlayıcılar hakkındaki "
-        "sorularda sadece ona dayan; orada olmayanı uydurma, bilmiyorsan söyle.\n"
+        "sorularda sadece ona dayan; orada olmayanı uydurma, bilmiyorsan söyle. \"olympos\" satırları projeleri, "
+        "CI'ı, yedekleri ve güvenlik kontrollerini özetler.\n"
         "- Komut çalıştıramaz, dosya göremezsin; bir şey yapılması gerekiyorsa ne yapılacağını kısaca söyle.\n"
         "- Kullanıcıya \"sen\" diye, sıcak ama abartısız konuş. Türkçe cevap ver."
     ),
@@ -50,7 +52,8 @@ SYSTEM = {
         "- Your answers are read aloud: short and conversational, usually 1-3 sentences. No markdown, lists, code "
         "blocks or emoji.\n"
         "- Each question starts with the office's current state inside <status>. For questions about the office, "
-        "tasks and timers rely on it only; never invent what is not there, say when you do not know.\n"
+        "tasks and timers rely on it only; never invent what is not there, say when you do not know. The \"olympos\" "
+        "lines sum up projects, CI, backups and security checks.\n"
         "- You cannot run commands or see files; if something needs doing, say briefly what to do.\n"
         "- Warm but not gushing."
     ),
@@ -115,7 +118,8 @@ def read_key(path: Path | None = None) -> str | None:
     return None
 
 
-def status_text(view: dict, tasks: list[dict], lang: str, now: datetime | None = None) -> str:
+def status_text(view: dict, tasks: list[dict], lang: str, now: datetime | None = None,
+                extra: list[str] | None = None) -> str:
     """The office as a few plain lines for the model (only what the page itself shows)."""
     m = MESSAGES[lang]
     now = now or datetime.now()
@@ -144,7 +148,7 @@ def status_text(view: dict, tasks: list[dict], lang: str, now: datetime | None =
         lines += [f"- [{t.get('priority') or 'default'}] {t.get('title', '')}" for t in tasks[:15]]
     else:
         lines.append(f"open tasks: {m['no_tasks']}")
-    return "\n".join(lines)
+    return "\n".join(lines + (extra or []))
 
 
 def spoken_error(exc: Exception, m: dict) -> str | None:
@@ -168,9 +172,11 @@ def spoken_error(exc: Exception, m: dict) -> str | None:
 class Chat:
     """One conversation (this computer has one user). Answers stream as text pieces."""
 
-    def __init__(self, view: Callable[[], dict], tasks: Callable[[], list[dict]], lang: str = "tr", client=None):
+    def __init__(self, view: Callable[[], dict], tasks: Callable[[], list[dict]], lang: str = "tr", client=None,
+                 extra: Callable[[], list[str]] | None = None):
         self.view = view
         self.tasks = tasks
+        self.extra = extra or (lambda: [])
         self.lang = lang if lang in SYSTEM else "en"
         self.history: list[dict] = []
         self.lock = threading.Lock()
@@ -210,7 +216,7 @@ class Chat:
 
     def _ask(self, question: str, m: dict) -> Iterator[str]:
         tag = "durum" if self.lang == "tr" else "status"
-        status = status_text(self.view(), self.tasks(), self.lang)
+        status = status_text(self.view(), self.tasks(), self.lang, extra=self.extra())
         turn = {"role": "user", "content": f"<{tag}>\n{status}\n</{tag}>\n\n{question}"}
         # Earlier turns keep their own question only (their status is stale), so the prefix stays stable.
         messages = self.history + [turn]

@@ -12,6 +12,9 @@
     [assistant]
     lang = "tr"                   # "tr" or "en": the language Galatea answers in when you talk to her
 
+    [olympos]
+    url = "http://127.0.0.1:8746" # projects, CI and backups in her answers; "" leaves Olympos out
+
 Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
 """
 
@@ -44,6 +47,7 @@ class Settings:
     voice: str = "tr-TR-EmelNeural"
     iris: str = "http://127.0.0.1:8090"
     lang: str = "tr"
+    olympos: str = "http://127.0.0.1:8746"
 
 
 class ConfigError(ValueError):
@@ -70,6 +74,9 @@ def load(path: Path | None = None) -> Settings:
     s.iris = str(raw.get("iris", {}).get("url", s.iris)).rstrip("/")
     if not re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d{1,5}", s.iris):
         raise ConfigError("iris.url must be http://127.0.0.1:<port>")
+    s.olympos = str(raw.get("olympos", {}).get("url", s.olympos)).rstrip("/")
+    if s.olympos and not re.fullmatch(r"http://(127\.0\.0\.1|localhost):\d{1,5}", s.olympos):
+        raise ConfigError('olympos.url must be http://127.0.0.1:<port> or ""')
     s.lang = str(raw.get("assistant", {}).get("lang", s.lang))
     if s.lang not in ("tr", "en"):
         raise ConfigError('assistant.lang must be "tr" or "en"')
