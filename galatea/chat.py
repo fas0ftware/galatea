@@ -64,7 +64,8 @@ MESSAGES = {
     "tr": {
         "no_sdk": "Konuşmak için Anthropic kütüphanesi gerekiyor: galatea klasöründe .venv/bin/pip install anthropic",
         "auth": "Claude'a bağlanamadım: API anahtarı yok ya da geçersiz. ~/.config/galatea/env dosyasına "
-                "ANTHROPIC_API_KEY=... satırını ekleyip Galatea'yı yeniden başlat.",
+                "ANTHROPIC_API_KEY=... satırını ekleyip Galatea'yı yeniden başlat. Uygulama açmak, ses, görev ekleme "
+                "gibi komutlar anahtarsız da çalışır.",
         "rate": "Şu an çok soru gitti, biraz sonra tekrar sor.",
         "net": "Claude'a ulaşamadım, internet bağlantısına bakar mısın?",
         "busy": "Bir saniye, önceki soruna cevap veriyorum.",
@@ -77,7 +78,7 @@ MESSAGES = {
     "en": {
         "no_sdk": "To talk, Galatea needs the Anthropic library: in the galatea folder, .venv/bin/pip install anthropic",
         "auth": "I could not reach Claude: the API key is missing or invalid. Add ANTHROPIC_API_KEY=... to "
-                "~/.config/galatea/env and restart Galatea.",
+                "~/.config/galatea/env and restart Galatea. Commands like opening apps, volume and tasks work without one.",
         "rate": "Too many questions right now; ask again in a moment.",
         "net": "I could not reach Claude; is the internet connection up?",
         "busy": "One moment, I am still answering your last question.",
@@ -159,6 +160,8 @@ def spoken_error(exc: Exception, m: dict) -> str | None:
     except ImportError:
         return None
     if isinstance(exc, (anthropic.AuthenticationError, anthropic.PermissionDeniedError)):
+        return m["auth"]
+    if isinstance(exc, TypeError) and "authentication" in str(exc):   # no key and no sign-in at all
         return m["auth"]
     if isinstance(exc, anthropic.RateLimitError):
         return m["rate"]

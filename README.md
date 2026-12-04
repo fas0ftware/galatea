@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.7.0-blue)
+![Version](https://img.shields.io/badge/version-0.9.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -136,16 +136,46 @@ python -m galatea install-hook --apply   # ...and adds them there itself (backup
 The hook settings go **next to** any hooks already there (another tool's hooks keep working).
 To keep the office open all the time: `contrib/galatea.service` (a systemd user service).
 
+### Working the computer (0.9)
+
+Some things Galatea does herself, typed or spoken, **without an API key** and without Claude:
+
+| Say | She does |
+|---|---|
+| *Firefox'u aç*, *ayarları aç*, *open Visual Studio Code* | opens that app from your application menu |
+| *sesi aç*, *sesi kıs*, *sessize al* | the speaker volume (PipeWire `wpctl`), and says where it is |
+| *ekranı kilitle*, *lock the screen* | locks the screen |
+| *görev ekle annemi ara*, *DGS denemesi çöz diye hatırlat*, *remind me to …* | a task in Iris (source `galatea`) |
+| *saat kaç*, *bugün günlerden ne*, *bugün ne çalışacağım* | the time, the date, today's lessons |
+| *neler yapabilirsin* | this list |
+
+They are matched by a few fixed patterns in `galatea/commands.py`, never by the model, so nothing
+in an answer can run anything. Apps are opened only from their `.desktop` files (the menu), with
+`gio launch`: no command line is ever built from what you said. When speech recognition writes a
+name its own way, add an alias in `config.toml`:
+
+```toml
+[computer.aliases]
+"fayır foks" = "Firefox"
+```
+
+`[computer] commands = false` turns them off. On GNOME a shortcut opens her window at once
+(Settings → Keyboard → Custom Shortcuts; on the author's machine `Super+J` runs the launcher's
+`galatea-assistant`).
+
 ### Turning on talking
 
 ```bash
 cd galatea && python3 -m venv .venv && .venv/bin/pip install ".[chat]"   # the Anthropic SDK, only for talking
 install -m 600 /dev/null ~/.config/galatea/env                            # a file only you can read
 echo 'ANTHROPIC_API_KEY=sk-ant-...' >> ~/.config/galatea/env              # your key, never in git
+systemctl --user restart galatea.service                                  # if it runs as a service
 .venv/bin/python -m galatea serve
 ```
 
-Without an `env` file the SDK's own sign-in (`ant auth login`) is used if you have one. Galatea
+The key comes from [console.anthropic.com](https://console.anthropic.com) → **API Keys** →
+*Create Key* (it needs a little credit under **Billing**; it is shown once, so paste it straight
+into the file). Without an `env` file the SDK's own sign-in (`ant auth login`) is used if you have one. Galatea
 refuses an `env` file that others can read. `[assistant] lang = "en"` in `config.toml` makes her
 answer in English (default Turkish).
 
@@ -210,7 +240,9 @@ ffmpeg reads them from a temporary file with the demuxer named by the content ty
 - [x] 0.6 Speech recognition on this computer with Vosk (no audio leaves it)
 - [x] 0.7 A phone door for [Pygmalion](https://github.com/fas0ftware/pygmalion): talk to her from your phone
 - [x] 0.8 Your study plan in her answers: today's and tomorrow's lessons, the week's goals
-- [x] 0.8 Today's lessons from your study plan (Iris `study.txt`) in her answers
+- [x] 0.9 She works the computer: opens menu apps, sets the volume, locks the screen, adds Iris tasks,
+      tells the time and today's lessons; understood here, no API key needed
+- [ ] Confirm-first actions (share a folder with Charon, start a backup), a small always-on-top window
 
 ## Tests
 

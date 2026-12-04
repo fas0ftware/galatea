@@ -23,6 +23,11 @@
     host = "0.0.0.0"              # let Pygmalion (the phone app) in from the home network; "" = off
     port = 8751                   # token: `galatea pair`; firewall: allow the home network only
 
+    [computer]
+    commands = true               # "Firefox'u aç", "sesi kıs", "ekranı kilitle", "görev ekle ..." (commands.py)
+    [computer.aliases]            # what speech recognition hears -> the menu name
+    "fayır foks" = "Firefox"
+
 Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
 """
 
@@ -59,6 +64,8 @@ class Settings:
     hearing: str = ""
     phone_host: str = ""
     phone_port: int = 8751
+    commands: bool = True
+    aliases: dict | None = None
 
 
 class ConfigError(ValueError):
@@ -101,6 +108,12 @@ def load(path: Path | None = None) -> Settings:
         raise ConfigError("phone.port must be a number") from None
     if not 1024 <= s.phone_port <= 65535:
         raise ConfigError("phone.port must be 1024..65535")
+    comp = raw.get("computer", {})
+    s.commands = comp.get("commands", True) is not False
+    al = comp.get("aliases", {})
+    if not isinstance(al, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in al.items()):
+        raise ConfigError('computer.aliases: "what you say" = "Menu name" lines')
+    s.aliases = {k[:60]: v[:60] for k, v in list(al.items())[:100]}
     s.hearing = str(raw.get("hearing", {}).get("model", "")).strip()
     if s.hearing and not (s.hearing.startswith("/") or s.hearing.startswith("~/")):
         raise ConfigError("hearing.model must be an absolute path (or start with ~/)")

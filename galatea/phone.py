@@ -102,7 +102,8 @@ def state(office, tasks, chat, ear, olympos) -> dict:
             "hearing": ear.ready, "tasks": tasks(), "agents": agents[:30], "olympos": olympos()[:12]}
 
 
-def make_phone_handler(token: str, office, tasks, chat, ear, olympos=lambda: [], ffmpeg: str | None = None):
+def make_phone_handler(token: str, office, tasks, chat, ear, olympos=lambda: [], ffmpeg: str | None = None,
+                       commands=None):
     if len(token) < 16:
         raise ValueError("the phone door needs a token of 16+ characters (galatea pair)")
     fails: list[float] = []
@@ -169,7 +170,8 @@ def make_phone_handler(token: str, office, tasks, chat, ear, olympos=lambda: [],
                 text = body.get("text") if isinstance(body, dict) else None
                 if not isinstance(text, str) or not text.strip():
                     return self.js(400, {"error": "send {\"text\": ...}"})
-                return self.js(200, {"answer": "".join(chat.ask(text)).strip()})
+                done = commands.handle(text) if commands else None   # "görev ekle ..." works from the phone too
+                return self.js(200, {"answer": done if done is not None else "".join(chat.ask(text)).strip()})
             # /api/phone/hear
             if not ear.ready:
                 return self.js(503, {"error": ear.why_not()})

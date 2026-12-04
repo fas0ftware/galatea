@@ -7,7 +7,8 @@
     GET  /api/say?text=    speech as mp3 when the edge voice is set up, else 204 (the page speaks itself)
     GET  /avatar.vrm       your own character, if ~/.config/galatea/avatar.vrm exists
     POST /api/events       one event from the hook (JSON); refused from web pages
-    POST /api/chat         {"text"}: Claude's answer, streamed as plain text; only from Galatea's own page
+    POST /api/chat         {"text"}: a command done here (commands.py), else Claude's answer, streamed as plain text;
+                           only from Galatea's own page
     POST /api/chat/reset   forget the conversation
     POST /api/hear         raw 16 kHz 16-bit mono audio -> {"text"}, recognized here; only from Galatea's own page
 """
@@ -24,6 +25,7 @@ from . import __version__
 from urllib.parse import parse_qs, urlsplit
 
 from . import chat as chatmod
+from . import commands as commandsmod
 from . import config
 from . import hearing as hearingmod
 from .olympos import Olympos
@@ -55,12 +57,16 @@ def clean_event(body: object) -> dict | None:
 
 
 def make_handler(office: Office, port_ref: list, settings: config.Settings | None = None, voice: config.Voice | None = None,
-                 tasks=None, chat: chatmod.Chat | None = None, ear: hearingmod.Ear | None = None):
+                 tasks=None, chat: chatmod.Chat | None = None, ear: hearingmod.Ear | None = None,
+                 commands: commandsmod.Commands | None = None):
     settings = settings or config.Settings()
     ear = ear or hearingmod.Ear(settings.hearing)
     voice = voice or config.Voice(settings)
     tasks = tasks or (lambda: config.open_tasks(settings))
     chat = chat or chatmod.Chat(office.view, tasks, settings.lang, extra=Olympos(settings.olympos))
+    if commands is None and settings.commands:
+        commands = commandsmod.Commands(settings.lang, settings.iris, Study(), aliases=settings.aliases)
+
     class Handler(BaseHTTPRequestHandler):
         server_version = "Galatea"
         sys_version = ""
@@ -94,7 +100,7 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
             if path == "/api/assistant":
                 return self.js(200, {"version": __version__, "vrm": config.avatar_path() is not None,
                                      "voice": "edge" if voice.available else "browser",
-                                     "chat": chat.available, "lang": chat.lang,
+                                     "chat": chat.available, "commands": commands is not None, "lang": chat.lang,
                                      "hearing": "local" if ear.ready else "browser", "tasks": tasks()})
             if path == "/api/say":
                 text = parse_qs(parts.query).get("text", [""])[0]
@@ -150,6 +156,12 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
                          ("X-Content-Type-Options", "nosniff"), ("Cache-Control", "no-store")):
                 self.send_header(k, v)
             self.end_headers()
+            done = commands.handle(text) if commands else None
+            if done is None and not chat.available and commands:
+                done = commands.fallback()
+            if done is not None:
+                self.wfile.write(done.encode())
+                return None
             try:
                 for piece in chat.ask(text):
                     self.wfile.write(piece.encode())
@@ -224,7 +236,9 @@ def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=N
     study = Study()
     chat = chatmod.Chat(office.view, tasks, settings.lang, extra=lambda: olympos() + study())
     ear = hearingmod.Ear(settings.hearing)
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks, chat=chat, ear=ear))
+    commands = commandsmod.Commands(settings.lang, settings.iris, study, aliases=settings.aliases) if settings.commands else None
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks, chat=chat, ear=ear,
+                                                                 commands=commands))
     srv.daemon_threads = True
     stop = threading.Event()
     phone_srv = None
@@ -236,7 +250,8 @@ def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=N
         else:
             try:
                 phone_srv = phone.start(settings.phone_host, settings.phone_port,
-                                        phone.make_phone_handler(token, office, tasks, chat, ear, olympos))
+                                        phone.make_phone_handler(token, office, tasks, chat, ear, olympos,
+                                                                         commands=commands))
                 print(f"Galatea: the phone door on {settings.phone_host}:{settings.phone_port} (token required)", flush=True)
             except OSError as exc:
                 print(f"(galatea: phone door: {exc})", flush=True)

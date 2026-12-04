@@ -11,8 +11,8 @@ const T = TR ? {
   tag: "asistanın", office: "Ofis", unmute: "Sesi aç", today: "Bugünün işleri", now: "Ofiste şimdi",
   nothing: "Açık iş yok.", empty: "Ofis sessiz.", sayLabel: "Bir şey söylet", say: "Söyle",
   askLabel: "Galatea'ya sor", ask: "Sor", chatTitle: "Sohbet", thinking: "düşünüyor…", reset: "Yeni sohbet",
-  chatNote: "Sorun, ofisin özeti (ajan adları, ne yaptıkları, iş başlıkları) ve Olympos'un bulguları cevap için Claude'a gider.",
-  placeholder: "Ofiste neler oluyor?",
+  chatNote: "\"Firefox'u aç\", \"sesi kıs\", \"ekranı kilitle\", \"görev ekle …\" gibi komutları bilgisayarda kendisi yapar. Diğer sorular, ofisin özeti (ajan adları, ne yaptıkları, iş başlıkları) ve Olympos'un bulguları cevap için Claude'a gider.",
+  placeholder: "Firefox'u aç · Ofiste neler oluyor?",
   mic: "🎤", micLabel: "Basılı tut ve konuş", listening: "dinliyorum…",
   micNote: "Mikrofon tarayıcının ses tanımasını kullanır: Chrome'da sesin metne çevrilmek için Google'a gider. Kabul ediyorsan düğmeye tekrar bas.",
   micDenied: "Mikrofon izni verilmedi.", micNothing: "Seni duyamadım, bir daha dener misin?",
@@ -27,8 +27,8 @@ const T = TR ? {
   tag: "your assistant", office: "Office", unmute: "Turn sound on", today: "Today's tasks", now: "In the office now",
   nothing: "Nothing open.", empty: "The office is quiet.", sayLabel: "Make her say something", say: "Say",
   askLabel: "Ask Galatea", ask: "Ask", chatTitle: "Conversation", thinking: "thinking…", reset: "New conversation",
-  chatNote: "Your question, a summary of the office (agent names, what they do, task titles) and Olympos' findings go to Claude for the answer.",
-  placeholder: "What is happening in the office?",
+  chatNote: "Commands like \"open Firefox\", \"volume down\", \"lock the screen\", \"add task …\" are done on this computer. Other questions, a summary of the office (agent names, what they do, task titles) and Olympos' findings go to Claude for the answer.",
+  placeholder: "Open Firefox · What is happening in the office?",
   mic: "🎤", micLabel: "Hold and speak", listening: "listening…",
   micNote: "The microphone uses the browser's speech recognition: in Chrome your voice goes to Google to become text. If that is fine, press the button again.",
   micDenied: "Microphone permission was not given.", micNothing: "I could not hear you; could you try again?",
@@ -200,7 +200,7 @@ async function loadAssistant() {
     const info = await (await fetch("/api/assistant")).json();
     tasks = info.tasks || [];
     localEar = info.hearing === "local" && Boolean(navigator.mediaDevices?.getUserMedia);
-    chatMode(Boolean(info.chat));
+    chatMode(Boolean(info.chat || info.commands));
     $("today").replaceChildren(...(tasks.length
       ? tasks.slice(0, 8).map((t) => li(t.priority === "high" || t.priority === "urgent" ? "urgent" : "", ["", t.title]))
       : [li("muted", ["", T.nothing])]));

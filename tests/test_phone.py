@@ -148,3 +148,21 @@ def test_a_guesser_is_slowed_down(door, monkeypatch):
         call(base + "/api/phone/state", None, {"Authorization": "Bearer nope"})
     assert waits == [1, 2, 3, 4, 5, 5, 5]
     assert call(base + "/api/phone/state", None, AUTH)[0] == 200 and len(waits) == 7
+
+
+def test_commands_from_the_phone(tmp_path):
+    class Cmd:
+        def handle(self, text):
+            return "Iris'e ekledim: süt al." if text.startswith("görev ekle") else None
+    chat = FakeChat()
+    handler = phone.make_phone_handler(TOKEN, Office(), lambda: [], chat, Ear("", engine=FakeVosk), commands=Cmd())
+    srv = phone.start("127.0.0.1", 0, handler)
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+    try:
+        assert call(base + "/api/phone/ask", json.dumps({"text": "görev ekle süt al"}).encode(), AUTH) == \
+            (200, {"answer": "Iris'e ekledim: süt al."})
+        assert chat.asked == [], "a command never goes to Claude"
+        assert call(base + "/api/phone/ask", json.dumps({"text": "nasılsın"}).encode(), AUTH)[1]["answer"] == "Ofis sakin."
+    finally:
+        srv.shutdown()
+        srv.server_close()

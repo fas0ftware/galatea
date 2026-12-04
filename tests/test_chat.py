@@ -170,3 +170,27 @@ def test_chat_over_http_only_from_galateas_page(server):
     with urllib.request.urlopen(f"{base}/api/assistant", timeout=5) as r:
         info = json.loads(r.read())
     assert info["chat"] is True and info["lang"] == "tr" and info["tasks"] == TASKS
+
+
+def test_a_command_from_the_page_never_reaches_claude():
+    c, client = make_chat(FakeStream(["cevap"]))
+
+    class Cmd:
+        def handle(self, text):
+            return "Saat 09:05." if text == "saat kaç" else None
+
+        def fallback(self):
+            return "anlamadım"
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Office(), [0], tasks=lambda: [], chat=c, commands=Cmd()))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    port = srv.server_address[1]
+    page = {"Origin": f"http://127.0.0.1:{port}", "Content-Type": "application/json"}
+    try:
+        assert post(f"http://127.0.0.1:{port}/api/chat", {"text": "saat kaç"}, page) == (200, "Saat 09:05.")
+        assert client.calls == [] and c.history == []
+        assert post(f"http://127.0.0.1:{port}/api/chat", {"text": "ofiste ne var"}, page) == (200, "cevap")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/assistant", timeout=5) as r:
+            assert json.loads(r.read())["commands"] is True
+    finally:
+        srv.shutdown()
+        srv.server_close()
