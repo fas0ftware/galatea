@@ -1,8 +1,10 @@
 // Galatea's body. Two kinds, the same controls:
 //   - her own character, drawn here from simple shapes (original, no model file needed);
 //   - your VRM character, if ~/.config/galatea/avatar.vrm exists (VRoid Studio makes these).
-// Controls: update(dt, t), mouth(0..1), look(x, y) in -1..1, mood("idle"|"thinking"|"happy"|"alert").
+// Controls: update(dt, t), mouth(0..1), look(x, y) in -1..1, mood("idle"|"thinking"|"happy"|"alert"),
+// gesture("nod"|"shake"|"tilt"|"greet").
 import * as THREE from "./vendor/three/three.module.js";
+import { makeGestures } from "./gestures.js";
 
 const SKIN = 0xf0c9a8, HAIR = 0x4a3428, SWEATER = 0x8cc0a8, IRIS = 0x5e8f7a;
 
@@ -106,13 +108,16 @@ export function makeCharacter() {
   let blinkAt = 2, blink = 0, mouthOpen = 0, gaze = new THREE.Vector2(), target = new THREE.Vector2(), mood = "idle";
   let saccade = 0;
   const jitter = new THREE.Vector2();
+  const moves = makeGestures();
   return {
     object: root,
     kind: "own",
     look(x, y) { target.set(Math.max(-1, Math.min(1, x)), Math.max(-1, Math.min(1, y))); },
     mouth(v) { mouthOpen = v; },
     mood(m) { mood = m; },
+    gesture(name) { return moves.play(name); },
     update(dt, t) {
+      const g = moves.update(dt);
       // breathing
       const breath = Math.sin(t * 1.3);
       torso.scale.y = 1 + breath * 0.012;
@@ -125,9 +130,11 @@ export function makeCharacter() {
       }
       const want = mood === "thinking" ? new THREE.Vector2(0.55, 0.6) : target.clone().add(jitter);
       gaze.lerp(want, Math.min(1, dt * 6));
-      head.rotation.y = gaze.x * 0.22 + Math.sin(t * 0.37) * 0.04;
-      head.rotation.x = -gaze.y * 0.12 + Math.sin(t * 0.29) * 0.025 + mouthOpen * 0.04;
-      head.rotation.z = Math.sin(t * 0.23) * 0.03 + (mood === "thinking" ? 0.08 : 0);
+      head.rotation.y = gaze.x * 0.22 + Math.sin(t * 0.37) * 0.04 + g.y;
+      head.rotation.x = -gaze.y * 0.12 + Math.sin(t * 0.29) * 0.025 + mouthOpen * 0.04 + g.x;
+      head.rotation.z = Math.sin(t * 0.23) * 0.03 + (mood === "thinking" ? 0.08 : 0) + g.z;
+      // the neck follows a little, so the head does not turn on a stick
+      neck.rotation.set(g.x * 0.3, g.y * 0.3, g.z * 0.3);
       for (const e of eyes) {
         e.userData.look.position.set(gaze.x * 0.035, gaze.y * 0.03, 0);
         const lift = mood === "alert" ? 0.07 : mood === "happy" ? 0.03 : mouthOpen * 0.03;
@@ -174,17 +181,26 @@ export async function loadVRM(url) {
   let blinkAt = 2, blink = 0, mouthOpen = 0, mood = "idle";
   const target = new THREE.Vector2();
   const expr = (name, v) => vrm.expressionManager?.setValue(name, v);
+  const moves = makeGestures();
   return {
     object: root,
     kind: "vrm",
     look(x, y) { target.set(x, y); },
     mouth(v) { mouthOpen = v; },
     mood(m) { mood = m; },
+    gesture(name) { return moves.play(name); },
     update(dt, t) {
+      const g = moves.update(dt);
       lookTarget.position.set(target.x * 2, target.y * 1.5 + 0.1, 4);
-      const spine = bone("spine"), neck = bone("neck");
+      const spine = bone("spine"), neck = bone("neck"), headBone = bone("head");
       if (spine) spine.rotation.x = Math.sin(t * 1.3) * 0.015;
-      if (neck) { neck.rotation.y = target.x * 0.25 + Math.sin(t * 0.37) * 0.04; neck.rotation.x = -target.y * 0.12; }
+      if (neck) {
+        neck.rotation.y = target.x * 0.25 + Math.sin(t * 0.37) * 0.04 + g.y * 0.5;
+        neck.rotation.x = -target.y * 0.12 + g.x * 0.5;
+        neck.rotation.z = g.z * 0.5;
+      }
+      // the rest of the gesture on the head bone (VRM's lookAt moves only the eyes)
+      if (headBone) headBone.rotation.set(g.x * 0.5, g.y * 0.5, g.z * 0.5);
       blinkAt -= dt;
       if (blinkAt <= 0) { blink = 0.16; blinkAt = 2.5 + Math.random() * 4; }
       blink = Math.max(0, blink - dt);

@@ -2,6 +2,7 @@
 // Everything shown comes from this computer; texts are inserted with textContent.
 import * as THREE from "./vendor/three/three.module.js";
 import { loadVRM, makeCharacter } from "./avatar.js";
+import { gestureFor } from "./gestures.js";
 
 const $ = (id) => document.getElementById(id);
 const TR = (navigator.language || "").toLowerCase().startsWith("tr");
@@ -89,6 +90,8 @@ async function next() {
   speaking = true;
   $("caption").textContent = text;
   body.mood(moodFor(text));
+  const move = gestureFor(text);
+  if (move) body.gesture?.(move);
   const done = () => { level = 0; setTimeout(() => { if (!queue.length) $("caption").textContent = ""; next(); }, 900); };
   if (!audioCtx) { setTimeout(done, 1800 + text.length * 45); fakeMouth(1800 + text.length * 45); return; }  // muted: captions only
   try {
@@ -326,6 +329,7 @@ function listen() {
   $("say").value = "";
   $("say").placeholder = T.listening;
   body.mood("thinking");
+  body.gesture?.("tilt");   // she leans in to listen
   try { rec.start(); } catch { rec = null; $("mic").classList.remove("on"); }
 }
 
