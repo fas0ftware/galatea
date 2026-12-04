@@ -15,6 +15,10 @@
     [olympos]
     url = "http://127.0.0.1:8746" # projects, CI and backups in her answers; "" leaves Olympos out
 
+    [hearing]
+    model = "~/.local/share/vosk/vosk-model-small-tr-0.3"  # speech recognition on this computer
+                                  # (needs the vosk package: pip install ".[hearing]")
+
 Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
 """
 
@@ -48,6 +52,7 @@ class Settings:
     iris: str = "http://127.0.0.1:8090"
     lang: str = "tr"
     olympos: str = "http://127.0.0.1:8746"
+    hearing: str = ""
 
 
 class ConfigError(ValueError):
@@ -80,6 +85,9 @@ def load(path: Path | None = None) -> Settings:
     s.lang = str(raw.get("assistant", {}).get("lang", s.lang))
     if s.lang not in ("tr", "en"):
         raise ConfigError('assistant.lang must be "tr" or "en"')
+    s.hearing = str(raw.get("hearing", {}).get("model", "")).strip()
+    if s.hearing and not (s.hearing.startswith("/") or s.hearing.startswith("~/")):
+        raise ConfigError("hearing.model must be an absolute path (or start with ~/)")
     return s
 
 

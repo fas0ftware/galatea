@@ -10,6 +10,8 @@ dependencies = []
 [project.optional-dependencies]
 # Talking to Galatea (0.3); everything else is standard library only
 chat = ["anthropic>=2.14"]
+# Speech recognition on this computer (0.6)
+hearing = ["vosk>=0.3.45"]
 
 [project.scripts]
 galatea = "galatea.__main__:main"

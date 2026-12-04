@@ -9,6 +9,7 @@
     POST /api/events       one event from the hook (JSON); refused from web pages
     POST /api/chat         {"text"}: Claude's answer, streamed as plain text; only from Galatea's own page
     POST /api/chat/reset   forget the conversation
+    POST /api/hear         raw 16 kHz 16-bit mono audio -> {"text"}, recognized here; only from Galatea's own page
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from . import chat as chatmod
 from . import config
+from . import hearing as hearingmod
 from .olympos import Olympos
 from .office import Office, read_timers
 
@@ -52,8 +54,9 @@ def clean_event(body: object) -> dict | None:
 
 
 def make_handler(office: Office, port_ref: list, settings: config.Settings | None = None, voice: config.Voice | None = None,
-                 tasks=None, chat: chatmod.Chat | None = None):
+                 tasks=None, chat: chatmod.Chat | None = None, ear: hearingmod.Ear | None = None):
     settings = settings or config.Settings()
+    ear = ear or hearingmod.Ear(settings.hearing)
     voice = voice or config.Voice(settings)
     tasks = tasks or (lambda: config.open_tasks(settings))
     chat = chat or chatmod.Chat(office.view, tasks, settings.lang, extra=Olympos(settings.olympos))
@@ -90,7 +93,8 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
             if path == "/api/assistant":
                 return self.js(200, {"version": __version__, "vrm": config.avatar_path() is not None,
                                      "voice": "edge" if voice.available else "browser",
-                                     "chat": chat.available, "lang": chat.lang, "tasks": tasks()})
+                                     "chat": chat.available, "lang": chat.lang,
+                                     "hearing": "local" if ear.ready else "browser", "tasks": tasks()})
             if path == "/api/say":
                 text = parse_qs(parts.query).get("text", [""])[0]
                 audio = voice.say(text)
@@ -153,11 +157,33 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
                 pass  # the page went away
             return None
 
+        def do_hear(self):
+            # Raw audio is not a "simple" request type: a page elsewhere would need CORS, which is never given.
+            port = self.server.server_address[1]
+            if self.headers.get("Origin") not in (f"http://127.0.0.1:{port}", f"http://localhost:{port}") or \
+                    self.headers.get("Content-Type", "").split(";")[0].strip() != "application/octet-stream":
+                return self.js(403, {"error": "only Galatea's own page can send audio"})
+            if not ear.ready:
+                return self.js(503, {"error": ear.why_not()})
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if not 0 < length <= hearingmod.MAX_BYTES:
+                return self.js(413, {"error": "at most 30 seconds of audio"})
+            try:
+                text = ear.hear(self.rfile.read(length))
+            except ValueError as exc:
+                return self.js(400, {"error": str(exc)})
+            return self.js(200, {"text": text})
+
         def do_POST(self):
             if not self.host_ok():
                 return self.js(403, {"error": "unexpected Host"})
             if self.path in ("/api/chat", "/api/chat/reset"):
                 return self.do_chat()
+            if self.path == "/api/hear":
+                return self.do_hear()
             if self.path != "/api/events":
                 return self.js(404, {"error": "not found"})
             if self.headers.get("Origin"):          # web pages may not post events (CSRF)
