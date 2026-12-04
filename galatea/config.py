@@ -28,6 +28,11 @@
     [computer.aliases]            # what speech recognition hears -> the menu name
     "fayır foks" = "Firefox"
 
+    [agent]                       # "görev" mode: jobs handed to Claude Code (agent.py)
+    cwd = "~"                     # the folder it works in
+    mode = "auto"                 # Claude Code permission mode: auto | acceptEdits | plan | dontAsk
+    model = ""                    # "" = your Claude Code default
+
 Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
 """
 
@@ -66,6 +71,9 @@ class Settings:
     phone_port: int = 8751
     commands: bool = True
     aliases: dict | None = None
+    agent_cwd: str = ""
+    agent_mode: str = "auto"
+    agent_model: str = ""
 
 
 class ConfigError(ValueError):
@@ -114,6 +122,14 @@ def load(path: Path | None = None) -> Settings:
     if not isinstance(al, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in al.items()):
         raise ConfigError('computer.aliases: "what you say" = "Menu name" lines')
     s.aliases = {k[:60]: v[:60] for k, v in list(al.items())[:100]}
+    ag = raw.get("agent", {})
+    s.agent_cwd = str(ag.get("cwd", "")).strip()
+    if s.agent_cwd and not (s.agent_cwd.startswith("/") or s.agent_cwd.startswith("~")):
+        raise ConfigError("agent.cwd must be an absolute path (or start with ~)")
+    s.agent_mode = str(ag.get("mode", "auto"))
+    if s.agent_mode not in ("auto", "acceptEdits", "plan", "dontAsk"):
+        raise ConfigError('agent.mode must be "auto", "acceptEdits", "plan" or "dontAsk" (never bypassPermissions)')
+    s.agent_model = str(ag.get("model", "")).strip()[:60]
     s.hearing = str(raw.get("hearing", {}).get("model", "")).strip()
     if s.hearing and not (s.hearing.startswith("/") or s.hearing.startswith("~/")):
         raise ConfigError("hearing.model must be an absolute path (or start with ~/)")

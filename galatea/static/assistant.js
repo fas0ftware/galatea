@@ -25,6 +25,11 @@ const T = TR ? {
   states: { thinking: "düşünüyor", reading: "okuyor", searching: "arıyor", writing: "yazıyor", running: "çalıştırıyor",
     browsing: "web'de", delegating: "yardımcıda", planning: "planlıyor", working: "çalışıyor", waiting: "seni bekliyor", stuck: "takıldı" },
   lang: "tr-TR",
+  jobTitle: "Görev · Claude", jobGo: "Ver", jobCont: "Devam et (aynı oturum)", jobStop: "Durdur",
+  jobPlaceholder: "Bilgisayarda yapılacak iş… (ya da \"Claude, …\" diye söyle)",
+  jobNote: "Görevi bu bilgisayarda Claude Code yapar, senin hesabınla. Kendi izin denetimi açık: riskli ya da geri alınamaz adımları kendisi durdurur. İstediğin an Durdur'a bas.",
+  jobStates: { idle: "hazır", running: "çalışıyor", done: "bitti", failed: "olmadı", stopped: "durduruldu" },
+  jobHud: (s) => `CLAUDE: ${s.toLocaleUpperCase("tr-TR")}`,
 } : {
   tag: "your assistant", office: "Office", unmute: "Turn sound on", today: "Today's tasks", now: "In the office now",
   nothing: "Nothing open.", empty: "The office is quiet.", sayLabel: "Make her say something", say: "Say",
@@ -41,6 +46,11 @@ const T = TR ? {
   states: { thinking: "thinking", reading: "reading", searching: "searching", writing: "writing", running: "running",
     browsing: "on the web", delegating: "with a helper", planning: "planning", working: "working", waiting: "waiting for you", stuck: "stuck" },
   lang: "en-US",
+  jobTitle: "Job · Claude", jobGo: "Go", jobCont: "Continue (same session)", jobStop: "Stop",
+  jobPlaceholder: "Something to do on this computer… (or say \"Claude, …\")",
+  jobNote: "Claude Code does the job on this computer, with your account. Its own permission check stays on: it stops risky or irreversible steps itself. Press Stop at any time.",
+  jobStates: { idle: "ready", running: "working", done: "done", failed: "failed", stopped: "stopped" },
+  jobHud: (s) => `CLAUDE: ${s.toUpperCase()}`,
 };
 const BUSY = new Set(["thinking", "reading", "searching", "writing", "running", "browsing", "delegating", "planning", "working"]);
 
@@ -230,6 +240,7 @@ async function loadAssistant() {
     tasks = info.tasks || [];
     localEar = info.hearing === "local" && Boolean(navigator.mediaDevices?.getUserMedia);
     chatMode(Boolean(info.chat || info.commands));
+    if (info.agent) { $("job").hidden = false; jobPoll(); }
     $("today").replaceChildren(...(tasks.length
       ? tasks.slice(0, 8).map((t) => li(t.priority === "high" || t.priority === "urgent" ? "urgent" : "", ["", t.title]))
       : [li("muted", ["", T.nothing])]));
@@ -441,8 +452,88 @@ function chatMode(on) {
   $("chat-reset").textContent = T.reset;
 }
 
+// --- jobs for Claude Code (Galatea 0.12) -------------------------------------------------------
+let jobSeen = 0, jobWas = "idle", jobTimer = null;
+const STEP_NAMES = { task: "▶ görev", say: "claude", end: "■ son" };
+function jobLabel(st) {
+  if (st.kind === "tool") return st.tool;
+  return TR ? STEP_NAMES[st.kind] || st.kind : { task: "▶ job", say: "claude", end: "■ end" }[st.kind] || st.kind;
+}
+async function jobPoll() {
+  clearTimeout(jobTimer);
+  let st = null;
+  try {
+    const r = await fetch(`/api/agent?since=${jobSeen}`);
+    if (r.ok) st = await r.json();
+  } catch { /* try again */ }
+  if (st) {
+    for (const step of st.steps) {
+      jobSeen = Math.max(jobSeen, step.n);
+      if (step.kind === "task") $("job-steps").replaceChildren();   // a new job starts a new list
+      const el = document.createElement("li");
+      el.className = step.kind;
+      const k = document.createElement("span"); k.className = "k"; k.textContent = jobLabel(step);
+      const d = document.createElement("span"); d.className = "d"; d.textContent = step.detail || "";
+      el.append(k, d);
+      $("job-steps").append(el);
+    }
+    $("job-steps").scrollTop = $("job-steps").scrollHeight;
+    $("job-state").textContent = T.jobStates[st.state] || st.state;
+    $("job-state").className = `job-state ${st.state}`;
+    $("hud-job").textContent = st.state === "running" ? T.jobHud(T.jobStates.running) : "";
+    $("job-stop").hidden = st.state !== "running";
+    $("job-cont").hidden = !st.can_continue;
+    $("job-go").disabled = st.state === "running";
+    if (st.state === "running" && !speaking) body.mood("thinking");
+    if (jobWas === "running" && st.state !== "running") {
+      $("job-result").textContent = st.result;
+      body.mood(st.state === "done" ? "happy" : "alert");
+      body.gesture?.(st.state === "done" ? "nod" : "shake");
+      if (st.result) speak(st.result.length > 400 ? st.result.slice(0, 400) + "…" : st.result);
+    }
+    if (st.state === "running") $("job-result").textContent = "";
+    jobWas = st.state;
+  }
+  jobTimer = setTimeout(jobPoll, jobWas === "running" ? 900 : 4000);
+}
+async function jobStart(task, keepGoing) {
+  if (!task.trim()) return;
+  try {
+    const r = await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ task, continue: keepGoing }) });
+    const st = await r.json();
+    if (!r.ok) { $("job-result").textContent = st.error || `HTTP ${r.status}`; return; }
+    jobWas = "running";
+  } catch { $("job-result").textContent = TR ? "Galatea'ya ulaşılamadı." : "Could not reach Galatea."; }
+  jobPoll();
+}
+let jobContinue = false;
+$("job-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const task = $("job-in").value.trim();
+  $("job-in").value = "";
+  jobStart(task, jobContinue);
+  jobContinue = false;
+  $("job-cont").classList.remove("on");
+});
+$("job-cont").addEventListener("click", () => {
+  jobContinue = !jobContinue;
+  $("job-cont").classList.toggle("on", jobContinue);
+  $("job-in").focus();
+});
+$("job-stop").addEventListener("click", async () => {
+  try { await fetch("/api/agent/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); } catch { /* ignore */ }
+  jobPoll();
+});
+
 // --- go ---------------------------------------------------------------------------------------
 $("tag").textContent = T.tag;
+$("job-title").textContent = T.jobTitle;
+$("job-go").textContent = T.jobGo;
+$("job-cont").textContent = T.jobCont;
+$("job-stop").textContent = T.jobStop;
+$("job-in").placeholder = T.jobPlaceholder;
+$("job-note").textContent = T.jobNote;
 $("to-office").textContent = `${T.office} ›`;
 $("unmute").textContent = T.unmute;
 $("today-title").textContent = T.today;

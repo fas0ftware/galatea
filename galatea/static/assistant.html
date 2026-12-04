@@ -19,7 +19,7 @@
       <canvas id="stage"></canvas>
       <div class="hud-info" aria-hidden="true">
         <span class="tl">GALATEA <b id="hud-state">●</b></span><span class="tr" id="hud-clock"></span>
-        <span class="bl" id="hud-agents"></span><span class="br" id="hud-tasks"></span><span class="tr2" id="hud-date"></span>
+        <span class="bl" id="hud-agents"></span><span class="bl2" id="hud-job"></span><span class="br" id="hud-tasks"></span><span class="tr2" id="hud-date"></span>
       </div>
       <p id="caption" class="caption" aria-live="polite"></p>
       <button id="unmute" class="unmute" type="button"></button>
@@ -36,6 +36,16 @@
         <div class="row"><input id="say" maxlength="300" autocomplete="off"><button id="say-btn" type="submit"></button><button id="mic" class="mic" type="button" hidden></button></div>
         <p id="chat-note" class="note muted"></p>
       </form>
+      <section id="job" class="job" hidden>
+        <div class="chat-head"><h2 id="job-title"></h2><span id="job-state" class="job-state"></span></div>
+        <form id="job-form" class="say">
+          <div class="row"><input id="job-in" maxlength="2000" autocomplete="off"><button id="job-go" type="submit"></button></div>
+        </form>
+        <div class="job-actions"><button id="job-cont" class="linkish" type="button" hidden></button><button id="job-stop" class="linkish danger" type="button" hidden></button></div>
+        <ol id="job-steps" class="job-steps"></ol>
+        <p id="job-result" class="job-result"></p>
+        <p id="job-note" class="note muted"></p>
+      </section>
     </aside>
   </main>
 </body>

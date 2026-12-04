@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.11.0-blue)
+![Version](https://img.shields.io/badge/version-0.12.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -143,6 +143,32 @@ python -m galatea install-hook --apply   # ...and adds them there itself (backup
 The hook settings go **next to** any hooks already there (another tool's hooks keep working).
 To keep the office open all the time: `contrib/galatea.service` (a systemd user service).
 
+### Jobs for Claude Code (0.12): one sentence, the computer does it
+
+Say or type a job (*"Claude, Olympos'taki kırmızı CI'ı düzelt"*, *"görev ver: İndirilenler
+klasörünü düzenle"*, or write it in the **Job** box) and Galatea hands it to
+[Claude Code](https://claude.com/claude-code) on this computer:
+
+```
+claude -p "<job>" --output-format stream-json --verbose --permission-mode auto
+```
+
+Every step shows up on the page as it happens (a command and what it is for, a file it reads or
+edits, a search), the core turns blue and sweeps while it works, and when it is done she reads
+the outcome aloud. **Stop** ends it at once (the whole process group). **Continue** sends the next
+sentence into the same Claude Code session (`--resume`), so a job can take several rounds.
+
+![A job for Claude Code, step by step (demo, a stand-in claude)](docs/job.png)
+
+- It runs **as you, with your Claude Code login**: no API key in Galatea for this.
+- **Claude Code's own permission system stays on.** The default `auto` mode lets ordinary work
+  through and stops risky or irreversible actions by itself. `[agent] mode` can be `auto`,
+  `acceptEdits`, `plan` (look, do not touch) or `dontAsk` (only what your Claude Code settings
+  already allow); `bypassPermissions` is refused.
+- Only Galatea's own page on `127.0.0.1` can start a job (`Origin` + JSON); the phone door
+  cannot. One job at a time; the job text is one argument, never a shell line.
+- `[agent] cwd` is the folder it starts in (default your home), `[agent] model` picks a model.
+
 ### Working the computer (0.9)
 
 Some things Galatea does herself, typed or spoken, **without an API key** and without Claude:
@@ -251,7 +277,9 @@ ffmpeg reads them from a temporary file with the demuxer named by the content ty
       tells the time and today's lessons; understood here, no API key needed
 - [x] 0.10 A living cloud instead of the drawn character
 - [x] 0.11 A holographic core: rings, sound bars, a scanning sweep, readouts
-- [ ] Confirm-first actions (share a folder with Charon, start a backup), a small always-on-top window
+- [x] 0.12 Jobs for Claude Code: one sentence, every step on screen, stop and continue; the
+      holographic look on every page
+- [ ] Jobs from the phone, with a confirmation on the computer (share a folder with Charon, start a backup), a small always-on-top window
 
 ## Tests
 

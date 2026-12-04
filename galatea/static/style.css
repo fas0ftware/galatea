@@ -1,21 +1,46 @@
-/* Same calm palette as Mentor: charcoal or cream, warm text, sage and amber. */
+/* 0.11: the holographic look on every page (always dark: light only glows on dark).
+   Deep navy, cyan light, thin lines with corner brackets, monospace headings. */
 :root {
-  --bg: #15171C; --panel: #1D2027; --raised: #242832; --text: #E9E4DA; --muted: #A09B90; --line: #2C3039;
-  --accent: #8CC0A8; --now: #E8B86D; --bad: #E59A8E; --floor: #1A1D23; --wall: #20242C;
+  --bg: #050B12; --panel: #0A1823; --raised: #0E2131; --text: #D7F3FF; --muted: #86AFC2; --line: #17384D;
+  --accent: #55D6FF; --now: #FFB03A; --bad: #FF7B72; --floor: #081521; --wall: #0A1A27; --good: #6DFFC8;
+  --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", monospace;
   color-scheme: dark;
 }
-@media (prefers-color-scheme: light) {
-  :root { --bg: #F5F1E8; --panel: #FBF8F2; --raised: #FFFFFF; --text: #2E2C28; --muted: #6F6A60; --line: #E5DFD2;
-          --accent: #356E58; --now: #8F5714; --bad: #B5473A; --floor: #EFE9DD; --wall: #E9E2D4; color-scheme: light; }
-}
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: radial-gradient(ellipse at 50% -10%, #0d2436 0%, var(--bg) 60%) fixed, var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+/* a faint grid and one scan line drifting down the whole page */
+body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background: repeating-linear-gradient(0deg, rgba(85, 214, 255, .045) 0 1px, transparent 1px 48px); }
+body::after { content: ""; position: fixed; left: 0; right: 0; top: -4px; height: 3px; pointer-events: none; z-index: 9;
+  background: linear-gradient(90deg, transparent, rgba(85, 214, 255, .35), transparent); animation: scan 9s linear infinite; }
+@keyframes scan { to { transform: translateY(100vh); } }
+@media (prefers-reduced-motion: reduce) { body::after { animation: none; display: none; } }
+header, main { position: relative; z-index: 1; }
+h2 { font-family: var(--mono); text-transform: uppercase; letter-spacing: .16em; color: var(--accent); }
+.brand strong { font-family: var(--mono); letter-spacing: .3em; text-transform: uppercase; color: var(--accent);
+  text-shadow: 0 0 12px rgba(85, 214, 255, .55); }
+/* panels: thin line, four corner brackets, they slide in once */
+.side, .room, .stage { position: relative; border-radius: 4px !important; border-color: var(--line) !important;
+  background-color: color-mix(in srgb, var(--panel) 92%, transparent);
+  background-image: linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent)),
+    linear-gradient(var(--accent), var(--accent)), linear-gradient(var(--accent), var(--accent));
+  background-repeat: no-repeat;
+  background-size: 14px 2px, 2px 14px, 14px 2px, 2px 14px, 14px 2px, 2px 14px, 14px 2px, 2px 14px;
+  background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
+  animation: enter .5s cubic-bezier(.2, .8, .2, 1) both; }
+.side { animation-delay: .12s; }
+@keyframes enter { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .side, .room, .stage { animation: none; } }
+
 header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
   padding: .8rem 1.4rem; border-bottom: 1px solid var(--line); background: var(--panel); }
 .brand { display: flex; align-items: center; gap: .55rem; font-size: 18px; }
 .muted { color: var(--muted); font-size: 13px; }
 .summary { display: flex; gap: .5rem; flex-wrap: wrap; }
-.pill { border: 1px solid var(--line); border-radius: 999px; padding: .15rem .7rem; font-size: 13px; background: var(--raised); }
+.pill { border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 3px; font-family: var(--mono); letter-spacing: .06em; padding: .15rem .7rem; font-size: 13px; background: var(--raised); }
 .pill.wait { border-color: var(--now); color: var(--now); font-weight: 600; }
 main { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; padding: 1rem 1.4rem; }
 @media (max-width: 56rem) { main { grid-template-columns: minmax(0, 1fr); } }
@@ -27,7 +52,7 @@ canvas { display: block; width: 100%; cursor: pointer; }
 .side h2 { font-size: 15px; margin: 0 0 .6rem; }
 #list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .3rem; }
 #list button { all: unset; box-sizing: border-box; width: 100%; display: flex; gap: .6rem; align-items: center; padding: .45rem .6rem;
-  border-radius: 10px; cursor: pointer; }
+  border-radius: 3px; cursor: pointer; }
 #list button:hover, #list button:focus-visible { background: var(--raised); }
 #list button[aria-current="true"] { background: var(--raised); outline: 1px solid var(--accent); }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
@@ -36,7 +61,7 @@ canvas { display: block; width: 100%; cursor: pointer; }
 #log { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; font-size: 13px; }
 #log li { display: grid; grid-template-columns: 4.2rem 1fr; gap: .5rem; padding: .2rem 0; border-top: 1px solid var(--line); }
 #log time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.tip { position: fixed; pointer-events: none; background: var(--raised); color: var(--text); border: 1px solid var(--line);
-  border-radius: 8px; padding: .3rem .6rem; font-size: 13px; z-index: 5; }
+.tip { position: fixed; pointer-events: none; background: var(--raised); color: var(--text); border: 1px solid var(--accent);
+  border-radius: 3px; padding: .3rem .6rem; font-size: 13px; z-index: 5; }
 a.pill { color: var(--text); text-decoration: none; }
 a.pill:hover { border-color: var(--accent); }

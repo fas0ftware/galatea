@@ -10,6 +10,9 @@
     POST /api/chat         {"text"}: a command done here (commands.py), else Claude's answer, streamed as plain text;
                            only from Galatea's own page
     POST /api/chat/reset   forget the conversation
+    GET  /api/agent?since=n  the Claude Code job: state, steps after n, result
+    POST /api/agent         {"task", "continue"}: hand a job to Claude Code; only from Galatea's own page
+    POST /api/agent/stop    stop it
     POST /api/hear         raw 16 kHz 16-bit mono audio -> {"text"}, recognized here; only from Galatea's own page
 """
 
@@ -24,6 +27,7 @@ from pathlib import Path
 from . import __version__
 from urllib.parse import parse_qs, urlsplit
 
+from . import agent as agentmod
 from . import chat as chatmod
 from . import commands as commandsmod
 from . import config
@@ -58,7 +62,7 @@ def clean_event(body: object) -> dict | None:
 
 def make_handler(office: Office, port_ref: list, settings: config.Settings | None = None, voice: config.Voice | None = None,
                  tasks=None, chat: chatmod.Chat | None = None, ear: hearingmod.Ear | None = None,
-                 commands: commandsmod.Commands | None = None):
+                 commands: commandsmod.Commands | None = None, agent: agentmod.Agent | None = None):
     settings = settings or config.Settings()
     ear = ear or hearingmod.Ear(settings.hearing)
     voice = voice or config.Voice(settings)
@@ -66,6 +70,7 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
     chat = chat or chatmod.Chat(office.view, tasks, settings.lang, extra=Olympos(settings.olympos))
     if commands is None and settings.commands:
         commands = commandsmod.Commands(settings.lang, settings.iris, Study(), aliases=settings.aliases)
+    agent = agent or agentmod.Agent(settings.agent_cwd, settings.agent_mode, settings.lang, model=settings.agent_model)
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "Galatea"
@@ -101,7 +106,14 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
                 return self.js(200, {"version": __version__, "vrm": config.avatar_path() is not None,
                                      "voice": "edge" if voice.available else "browser",
                                      "chat": chat.available, "commands": commands is not None, "lang": chat.lang,
+                                     "agent": agent.available,
                                      "hearing": "local" if ear.ready else "browser", "tasks": tasks()})
+            if path == "/api/agent":
+                try:
+                    since = int(parse_qs(parts.query).get("since", ["0"])[0])
+                except ValueError:
+                    since = 0
+                return self.js(200, agent.view(since))
             if path == "/api/say":
                 text = parse_qs(parts.query).get("text", [""])[0]
                 audio = voice.say(text)
@@ -156,6 +168,15 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
                          ("X-Content-Type-Options", "nosniff"), ("Cache-Control", "no-store")):
                 self.send_header(k, v)
             self.end_headers()
+            job = agentmod.trigger(text) if agent.available else None
+            if job:   # "Claude, ..." / "görev ver ...": a job for Claude Code, said back at once
+                try:
+                    agent.start(job)
+                    done = agentmod.started_text(job, chat.lang)
+                except RuntimeError as exc:
+                    done = str(exc)
+                self.wfile.write(done.encode())
+                return None
             done = commands.handle(text) if commands else None
             if done is None and not chat.available and commands:
                 done = commands.fallback()
@@ -190,9 +211,25 @@ def make_handler(office: Office, port_ref: list, settings: config.Settings | Non
                 return self.js(400, {"error": str(exc)})
             return self.js(200, {"text": text})
 
+        def do_agent(self):
+            if not self.same_page():
+                return self.js(403, {"error": "only Galatea's own page can hand out jobs"})
+            if self.path == "/api/agent/stop":
+                return self.js(200, agent.stop())
+            body = self.body(8192)
+            task = body.get("task") if isinstance(body, dict) else None
+            if not isinstance(task, str) or not task.strip():
+                return self.js(400, {"error": "send {\"task\": ...}"})
+            try:
+                return self.js(200, agent.start(task, keep_going=bool(body.get("continue"))))
+            except RuntimeError as exc:
+                return self.js(409, {"error": str(exc)})
+
         def do_POST(self):
             if not self.host_ok():
                 return self.js(403, {"error": "unexpected Host"})
+            if self.path in ("/api/agent", "/api/agent/stop"):
+                return self.do_agent()
             if self.path in ("/api/chat", "/api/chat/reset"):
                 return self.do_chat()
             if self.path == "/api/hear":
@@ -237,8 +274,9 @@ def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=N
     chat = chatmod.Chat(office.view, tasks, settings.lang, extra=lambda: olympos() + study())
     ear = hearingmod.Ear(settings.hearing)
     commands = commandsmod.Commands(settings.lang, settings.iris, study, aliases=settings.aliases) if settings.commands else None
+    agent = agentmod.Agent(settings.agent_cwd, settings.agent_mode, settings.lang, model=settings.agent_model)
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks, chat=chat, ear=ear,
-                                                                 commands=commands))
+                                                                 commands=commands, agent=agent))
     srv.daemon_threads = True
     stop = threading.Event()
     phone_srv = None
