@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.4.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -41,6 +41,10 @@ complete. Without the setup below the box simply makes her say what you type.
 [Olympos](https://github.com/fas0ftware/olympos) runs (`python -m olympos serve`), she also knows
 how your projects, CI, backups and security checks are doing: *"is anything broken?"*,
 *"did the backup run?"*.
+
+**Gestures** (0.5): she nods when something is done, shakes her head when something failed or is
+stuck, greets you with a small bow, and leans in while you hold the microphone or when she asks
+you something. Both her own body and a VRM character do this.
 
 ![Asking Galatea what is happening in the office (demo data, a fake answer)](docs/talking.png)
 
@@ -152,7 +156,8 @@ The hook runs on every Claude Code event, so it is built to be harmless:
       tasks, streamed and spoken sentence by sentence
 - [x] 0.4 [Olympos](https://github.com/fas0ftware/olympos) in her answers (projects, CI, backups, security
       checks); a push-to-talk microphone
-- [ ] 0.5 Speech recognition on this computer (no audio leaves it); she waves and nods with a VRM body
+- [x] 0.5 Gestures: a nod, a shake, a curious tilt and a greeting, on her own body and on a VRM
+- [ ] 0.6 Speech recognition on this computer (no audio leaves it)
 
 ## Tests
 
