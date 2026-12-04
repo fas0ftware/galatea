@@ -88,7 +88,9 @@ def test_state_ask_reset(door):
 def test_hear_refuses_what_is_not_a_known_recording(door):
     base, _ = door
     assert call(base + "/api/phone/hear", b"\x00\x00", {**AUTH, "Content-Type": "application/octet-stream"})[0] == 400
-    assert call(base + "/api/phone/hear", b"\x00" * 16, {**AUTH, "Content-Type": "audio/mp4"})[0] == 400  # not mp4
+    # not an mp4: ffmpeg refuses it (400); a computer without ffmpeg says so instead (503)
+    expected = 400 if shutil.which("ffmpeg") else 503
+    assert call(base + "/api/phone/hear", b"\x00" * 16, {**AUTH, "Content-Type": "audio/mp4"})[0] == expected
     big = b"\x00" * (phone.MAX_AUDIO + 1)
     req = urllib.request.Request(base + "/api/phone/hear", data=big, headers={**AUTH, "Content-Type": "audio/mp4"})
     with pytest.raises((urllib.error.HTTPError, ConnectionError, urllib.error.URLError)) as e:
