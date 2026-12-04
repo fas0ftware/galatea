@@ -46,6 +46,10 @@ how your projects, CI, backups and security checks are doing: *"is anything brok
 Mentor shows), she knows today's and tomorrow's lessons and the week's goals: *"what do I study today?"*.
 Only subjects, minutes, topics and goals go to Claude; which lessons you ticked stays on your phone.
 
+**Your study plan** (0.8): ask *"what do I study today?"* and she reads you today's and tomorrow's
+lessons and the week's goals from the plan Iris keeps for Mentor (`iris study FILE`, kept in
+`~/.config/iris/study.txt`). Only subjects, minutes, topics and goals go to Claude.
+
 **Hearing on this computer** (0.6): with a [Vosk](https://alphacephei.com/vosk/) model set up,
 the 🎤 button records while you hold it and Galatea's own server turns the sound into text; the
 recording goes nowhere else (otherwise the browser's recognizer is used, which in Chrome sends your
@@ -205,6 +209,7 @@ ffmpeg reads them from a temporary file with the demuxer named by the content ty
 - [x] 0.5 Gestures: a nod, a shake, a curious tilt and a greeting, on her own body and on a VRM
 - [x] 0.6 Speech recognition on this computer with Vosk (no audio leaves it)
 - [x] 0.7 A phone door for [Pygmalion](https://github.com/fas0ftware/pygmalion): talk to her from your phone
+- [x] 0.8 Your study plan in her answers: today's and tomorrow's lessons, the week's goals
 - [x] 0.8 Today's lessons from your study plan (Iris `study.txt`) in her answers
 
 ## Tests
