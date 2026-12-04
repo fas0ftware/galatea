@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.6.1-blue)
+![Version](https://img.shields.io/badge/version-0.7.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -59,6 +59,18 @@ curl -LO https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip && unzi
 # ~/.config/galatea/config.toml
 [hearing]
 model = "~/.local/share/vosk/vosk-model-small-tr-0.3"
+```
+
+**From your phone** (0.7): [Pygmalion](https://github.com/fas0ftware/pygmalion), a small app: hold
+the button, ask, and she answers out loud on the phone, with today's tasks, the office and Olympos
+under the conversation. Galatea opens a second, token-only port for it on the home network (off
+until you set `[phone]`); the phone's recording comes to this computer, ffmpeg and Vosk turn it into
+text here, and only the words go to Claude.
+
+```bash
+# ~/.config/galatea/config.toml:  [phone]  host = "0.0.0.0"  port = 8751
+python3 -m galatea pair        # the token (once) and the pairing code to paste into the app
+sudo ufw allow from 192.168.1.0/24 to any port 8751 proto tcp
 ```
 
 **Gestures** (0.5): she nods when something is done, shakes her head when something failed or is
@@ -170,6 +182,12 @@ recognized in memory and thrown away; only the words go on to Claude as your que
 takes audio only from its own page (`Origin` plus `application/octet-stream`, which a page on
 another site cannot send without a CORS answer it never gets) and at most 30 seconds of it.
 
+The phone door (0.7) is a separate server, off unless `[phone] host` is set. It serves four paths and
+nothing else (no page, no office events), each only with the token (`~/.config/galatea/phone-token`,
+mode 600, compared in constant time; wrong tries wait 1 to 5 seconds). Recordings are at most 2 MB;
+ffmpeg reads them from a temporary file with the demuxer named by the content type and only the
+`file` protocol, so a crafted file cannot make it open anything else.
+
 ## Roadmap
 
 - [x] 0.1 The office: Claude Code sessions and systemd timers, live
@@ -182,6 +200,7 @@ another site cannot send without a CORS answer it never gets) and at most 30 sec
       checks); a push-to-talk microphone
 - [x] 0.5 Gestures: a nod, a shake, a curious tilt and a greeting, on her own body and on a VRM
 - [x] 0.6 Speech recognition on this computer with Vosk (no audio leaves it)
+- [x] 0.7 A phone door for [Pygmalion](https://github.com/fas0ftware/pygmalion): talk to her from your phone
 
 ## Tests
 

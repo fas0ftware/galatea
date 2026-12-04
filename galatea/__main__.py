@@ -1,4 +1,4 @@
-"""python -m galatea [serve | hook | install-hook]
+"""python -m galatea [serve | hook | install-hook | pair]
 
     serve [--port P] [--demo]   the office on http://127.0.0.1:8750
     hook                        read one Claude Code hook event on stdin and pass it on (always exits 0)
