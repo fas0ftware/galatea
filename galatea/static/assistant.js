@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three/three.module.js";
 import { loadVRM, makeCharacter } from "./avatar.js";
 import { makeCloud } from "./cloud.js";
+import { makeHud } from "./hud.js";
 import { gestureFor } from "./gestures.js";
 import { record, transcribe } from "./ear.js";
 
@@ -60,8 +61,11 @@ const rim = new THREE.DirectionalLight(0x9fd3c0, 1.2);
 rim.position.set(3, 1, -2);
 scene.add(rim);
 
-// 0.10: she is a cloud; the old drawn character is still there as /assistant#character.
-let body = location.hash === "#character" ? makeCharacter() : makeCloud();
+// 0.11: a holographic core; the cloud (0.10) and the drawn character are still there as
+// /assistant#cloud and /assistant#character.
+const BODIES = { "#cloud": makeCloud, "#character": makeCharacter };
+let body = (BODIES[location.hash] || makeHud)();
+if (body.kind === "hud") document.querySelector(".stage").classList.add("hud");
 scene.add(body.object);
 
 function resize() {
@@ -191,12 +195,28 @@ function li(cls, ...parts) {
   return el;
 }
 
+// the readouts in the corners of the holographic stage
+function hudInfo(agents) {
+  const busy = agents.filter((a) => BUSY.has(a.state)).length;
+  const wait = agents.filter((a) => a.state === "waiting" || a.state === "stuck").length;
+  $("hud-agents").textContent = TR ? `AJAN ${busy} ÇALIŞIYOR${wait ? ` · ${wait} BEKLİYOR` : ""}` : `AGENTS ${busy} ACTIVE${wait ? ` · ${wait} WAITING` : ""}`;
+  $("hud-tasks").textContent = TR ? `GÖREV ${tasks.length}` : `TASKS ${tasks.length}`;
+}
+function hudClock() {
+  const d = new Date();
+  $("hud-clock").textContent = d.toLocaleTimeString(TR ? "tr-TR" : "en-GB", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  $("hud-date").textContent = d.toLocaleDateString(TR ? "tr-TR" : "en-GB", { weekday: "long", day: "numeric", month: "long" }).toLocaleUpperCase(TR ? "tr-TR" : "en-GB");
+}
+hudClock();
+setInterval(hudClock, 1000);
+
 async function poll() {
   try {
     const r = await fetch("/api/office");
     if (!r.ok) return;
     const data = await r.json();
     notice(data.agents);
+    hudInfo(data.agents);
     const active = data.agents.filter((a) => BUSY.has(a.state) || a.state === "waiting" || a.state === "stuck");
     $("office-now").replaceChildren(...(active.length
       ? active.map((a) => li(a.state === "waiting" ? "wait" : "", ["who", a.name], ["what", T.states[a.state] || a.state]))

@@ -17,6 +17,10 @@
   <main class="assistant">
     <section class="stage" aria-label="Galatea">
       <canvas id="stage"></canvas>
+      <div class="hud-info" aria-hidden="true">
+        <span class="tl">GALATEA <b id="hud-state">●</b></span><span class="tr" id="hud-clock"></span>
+        <span class="bl" id="hud-agents"></span><span class="br" id="hud-tasks"></span><span class="tr2" id="hud-date"></span>
+      </div>
       <p id="caption" class="caption" aria-live="polite"></p>
       <button id="unmute" class="unmute" type="button"></button>
     </section>
