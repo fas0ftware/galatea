@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.9.0-blue)
+![Version](https://img.shields.io/badge/version-0.10.0-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -26,9 +26,11 @@ with a voice, is the next.
 
 ## The assistant
 
-`http://127.0.0.1:8750/assistant`: Galatea herself, in 3D. She breathes, blinks, follows your
-pointer with her eyes, and tells you what happened in the office: *"olympos has finished"*,
-*"mentor is waiting for you"*, *"hestia is stuck"*. Her mouth moves with her voice. On the side:
+`http://127.0.0.1:8750/assistant`: Galatea herself, a living cloud (0.10). She breathes and
+drifts, leans toward your pointer, glows and billows as she speaks, swirls with sparks while she
+thinks, and changes colour with her mood (calm blue, thinking violet, happy peach, alert amber).
+She tells you what happened in the office: *"olympos has finished"*,
+*"mentor is waiting for you"*, *"hestia is stuck"*. On the side:
 today's open tasks from [Iris](https://github.com/fas0ftware/iris) (she greets you with them) and
 who is working right now.
 
@@ -83,13 +85,16 @@ sudo ufw allow from 192.168.1.0/24 to any port 8751 proto tcp
 
 **Gestures** (0.5): she nods when something is done, shakes her head when something failed or is
 stuck, greets you with a small bow, and leans in while you hold the microphone or when she asks
-you something. Both her own body and a VRM character do this.
+you something. On the cloud a nod is a bob, a shake a sway, a greeting a swell; a VRM character
+moves its head.
 
-![Asking Galatea what is happening in the office (demo data, a fake answer)](docs/talking.png)
+![Asking Galatea the date: a command she answers herself (demo office)](docs/talking.png)
 
 ![Galatea, the assistant](docs/assistant.png)
 
-- **Her own body** is drawn from simple shapes in the page (original, no model file).
+- **The cloud** (`static/cloud.js`) is soft sprites around a glowing heart, their textures drawn
+  on a canvas in the page: no image or model files. The earlier drawn character is still there
+  at `/assistant#character`.
 - **Your own character:** put a VRM file (VRoid Studio exports one) at
   `~/.config/galatea/avatar.vrm`; she then blinks, looks, smiles and speaks with that body.
 - **Voice:** the browser's own voice by default (nothing leaves the computer). For a neural voice,
@@ -242,6 +247,7 @@ ffmpeg reads them from a temporary file with the demuxer named by the content ty
 - [x] 0.8 Your study plan in her answers: today's and tomorrow's lessons, the week's goals
 - [x] 0.9 She works the computer: opens menu apps, sets the volume, locks the screen, adds Iris tasks,
       tells the time and today's lessons; understood here, no API key needed
+- [x] 0.10 A living cloud instead of the drawn character
 - [ ] Confirm-first actions (share a folder with Charon, start a backup), a small always-on-top window
 
 ## Tests

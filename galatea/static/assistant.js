@@ -2,6 +2,7 @@
 // Everything shown comes from this computer; texts are inserted with textContent.
 import * as THREE from "./vendor/three/three.module.js";
 import { loadVRM, makeCharacter } from "./avatar.js";
+import { makeCloud } from "./cloud.js";
 import { gestureFor } from "./gestures.js";
 import { record, transcribe } from "./ear.js";
 
@@ -59,7 +60,8 @@ const rim = new THREE.DirectionalLight(0x9fd3c0, 1.2);
 rim.position.set(3, 1, -2);
 scene.add(rim);
 
-let body = makeCharacter();
+// 0.10: she is a cloud; the old drawn character is still there as /assistant#character.
+let body = location.hash === "#character" ? makeCharacter() : makeCloud();
 scene.add(body.object);
 
 function resize() {
@@ -68,6 +70,13 @@ function resize() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+  }
+  // a tall, narrow stage (a long conversation beside it): step back so the whole body fits across
+  const fit = body.width ? body.width / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / camera.aspect : 0;
+  const z = Math.max(9.4, fit);
+  if (Math.abs(camera.position.z - z) > 0.01) {
+    camera.position.z = z;
+    camera.lookAt(0, -0.75, 0);
   }
 }
 

@@ -1,6 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="heart" cx="0.5" cy="0.55" r="0.5">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="0.35" stop-color="#BFE1FF"/>
+      <stop offset="1" stop-color="#BFE1FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
   <rect width="64" height="64" rx="14" fill="#15171C"/>
-  <circle cx="32" cy="24" r="10" fill="#E9E4DA"/>
-  <path d="M14 54c2-11 9-17 18-17s16 6 18 17" fill="#8CC0A8"/>
-  <path d="M22 22c1-8 8-11 14-9 5 2 7 6 6 11-3-4-8-6-13-5-3 1-5 2-7 3z" fill="#E8B86D"/>
+  <path d="M15 44c-5 0-8-3.5-8-7.5S10.5 29 15 29c.5-6 5.5-10 11-10 4 0 7.5 2 9.5 5.5C37 22 40 21 43 21c6 0 10.5 4.5 10.5 10 3.5 1 5.5 3.8 5.5 7 0 3.6-3 6-7 6z" fill="#E6EEFB"/>
+  <path d="M15 44c-5 0-8-3.5-8-7.5 0 0 4 4 10 4h34c4 0 7.3-1.2 8-2.5 0 3.6-3 6-7 6z" fill="#C7D3E8"/>
+  <circle cx="32" cy="35" r="11" fill="url(#heart)"/>
 </svg>
