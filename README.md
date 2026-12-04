@@ -3,7 +3,7 @@
 # Galatea
 
 [![CI](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml/badge.svg)](https://github.com/fas0ftware/galatea/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-0.6.0-blue)
+![Version](https://img.shields.io/badge/version-0.6.1-blue)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
 
@@ -46,7 +46,7 @@ how your projects, CI, backups and security checks are doing: *"is anything brok
 the 🎤 button records while you hold it and Galatea's own server turns the sound into text; the
 recording goes nowhere else (otherwise the browser's recognizer is used, which in Chrome sends your
 voice to Google, and the page says so first). The small Turkish model is 36 MB, recognizes a
-sentence in about a second and needs about 150 MB of memory while loaded.
+sentence in about a second and needs about 150 MB of memory while loaded; after 10 minutes without use it is let go.
 
 ```bash
 pip install ".[hearing]"                          # into the Python that runs Galatea
