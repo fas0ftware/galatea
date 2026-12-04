@@ -28,6 +28,7 @@ from . import config
 from . import hearing as hearingmod
 from .olympos import Olympos
 from .office import Office, read_timers
+from .study import Study
 
 STATIC = Path(__file__).resolve().parent / "static"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8",
@@ -220,7 +221,8 @@ def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=N
     settings = settings or config.Settings()
     tasks = tasks or (lambda: config.open_tasks(settings))
     olympos = Olympos(settings.olympos)
-    chat = chatmod.Chat(office.view, tasks, settings.lang, extra=olympos)
+    study = Study()
+    chat = chatmod.Chat(office.view, tasks, settings.lang, extra=lambda: olympos() + study())
     ear = hearingmod.Ear(settings.hearing)
     srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks, chat=chat, ear=ear))
     srv.daemon_threads = True

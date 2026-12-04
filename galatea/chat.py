@@ -13,7 +13,8 @@ only, the last few turns), and a short status: the office (agent names, what the
 project folder names, file names and first command words the hook already trimmed), today's open
 tasks from Iris (titles) and your timers (names and whether they failed). No file contents,
 prompts or full paths: the office never has them. If Olympos runs, also its overall level, counts
-and the findings that need attention (see olympos.py).
+and the findings that need attention (see olympos.py). If there is a study plan (study.py), today's
+and tomorrow's lessons (subject, minutes, topic) and this week's goals.
 """
 
 from __future__ import annotations
@@ -42,7 +43,7 @@ SYSTEM = {
         "emoji kullanma.\n"
         "- Her sorunun başında <durum> içinde ofisin o anki hâli var. Ofis, işler ve zamanlayıcılar hakkındaki "
         "sorularda sadece ona dayan; orada olmayanı uydurma, bilmiyorsan söyle. \"olympos\" satırları projeleri, "
-        "CI'ı, yedekleri ve güvenlik kontrollerini özetler.\n"
+        "CI'ı, yedekleri ve güvenlik kontrollerini özetler; \"study\" satırları bugünün ve yarının ders planıdır (yazılım, DGS matematik ve Türkçe, freelance, spor): \"bugün ne çalışayım\" gibi sorularda onları söyle, hangisini bitirdiğini bilmiyorsun.\n"
         "- Komut çalıştıramaz, dosya göremezsin; bir şey yapılması gerekiyorsa ne yapılacağını kısaca söyle.\n"
         "- Kullanıcıya \"sen\" diye, sıcak ama abartısız konuş. Türkçe cevap ver."
     ),
@@ -53,7 +54,7 @@ SYSTEM = {
         "blocks or emoji.\n"
         "- Each question starts with the office's current state inside <status>. For questions about the office, "
         "tasks and timers rely on it only; never invent what is not there, say when you do not know. The \"olympos\" "
-        "lines sum up projects, CI, backups and security checks.\n"
+        "lines sum up projects, CI, backups and security checks; \"study\" lines are today's and tomorrow's study plan (lessons, minutes, the week's goals): use them for \"what do I study today\"; you do not know which are done.\n"
         "- You cannot run commands or see files; if something needs doing, say briefly what to do.\n"
         "- Warm but not gushing."
     ),
