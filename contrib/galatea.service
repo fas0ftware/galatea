@@ -7,6 +7,9 @@ WorkingDirectory=%h/projects/galatea
 ExecStart=/usr/bin/python3 -m galatea serve
 # To talk to her (0.3), use the venv that has the Anthropic SDK instead:
 # ExecStart=%h/projects/galatea/.venv/bin/python -m galatea serve
+# On a drive that mounts after login, do not add ConditionPathIsDirectory=:
+# a failed condition skips the unit once and systemd never tries again.
+# Restart=always keeps retrying until the checkout is there.
 Restart=always
 RestartSec=10
 
