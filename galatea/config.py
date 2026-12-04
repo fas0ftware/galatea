@@ -19,6 +19,10 @@
     model = "~/.local/share/vosk/vosk-model-small-tr-0.3"  # speech recognition on this computer
                                   # (needs the vosk package: pip install ".[hearing]")
 
+    [phone]
+    host = "0.0.0.0"              # let Pygmalion (the phone app) in from the home network; "" = off
+    port = 8751                   # token: `galatea pair`; firewall: allow the home network only
+
 Your own 3D character: put a VRM file at ~/.config/galatea/avatar.vrm.
 """
 
@@ -53,6 +57,8 @@ class Settings:
     lang: str = "tr"
     olympos: str = "http://127.0.0.1:8746"
     hearing: str = ""
+    phone_host: str = ""
+    phone_port: int = 8751
 
 
 class ConfigError(ValueError):
@@ -85,6 +91,16 @@ def load(path: Path | None = None) -> Settings:
     s.lang = str(raw.get("assistant", {}).get("lang", s.lang))
     if s.lang not in ("tr", "en"):
         raise ConfigError('assistant.lang must be "tr" or "en"')
+    ph = raw.get("phone", {})
+    s.phone_host = str(ph.get("host", "")).strip()
+    if s.phone_host and not re.fullmatch(r"(\d{1,3}\.){3}\d{1,3}", s.phone_host):
+        raise ConfigError('phone.host must be an IPv4 address such as "0.0.0.0", or ""')
+    try:
+        s.phone_port = int(ph.get("port", s.phone_port))
+    except (TypeError, ValueError):
+        raise ConfigError("phone.port must be a number") from None
+    if not 1024 <= s.phone_port <= 65535:
+        raise ConfigError("phone.port must be 1024..65535")
     s.hearing = str(raw.get("hearing", {}).get("model", "")).strip()
     if s.hearing and not (s.hearing.startswith("/") or s.hearing.startswith("~/")):
         raise ConfigError("hearing.model must be an absolute path (or start with ~/)")

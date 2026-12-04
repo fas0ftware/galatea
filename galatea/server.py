@@ -217,9 +217,27 @@ def watch_timers(office: Office, stop: threading.Event, every: float = 5.0, read
 
 def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=None,
           settings: config.Settings | None = None, tasks=None) -> None:
-    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks))
+    settings = settings or config.Settings()
+    tasks = tasks or (lambda: config.open_tasks(settings))
+    olympos = Olympos(settings.olympos)
+    chat = chatmod.Chat(office.view, tasks, settings.lang, extra=olympos)
+    ear = hearingmod.Ear(settings.hearing)
+    srv = ThreadingHTTPServer(("127.0.0.1", port), make_handler(office, [port], settings, tasks=tasks, chat=chat, ear=ear))
     srv.daemon_threads = True
     stop = threading.Event()
+    phone_srv = None
+    if settings.phone_host:
+        from . import phone
+        token = phone.read_token()
+        if not token:
+            print("(galatea: [phone] is set but there is no token yet: run galatea pair)", flush=True)
+        else:
+            try:
+                phone_srv = phone.start(settings.phone_host, settings.phone_port,
+                                        phone.make_phone_handler(token, office, tasks, chat, ear, olympos))
+                print(f"Galatea: the phone door on {settings.phone_host}:{settings.phone_port} (token required)", flush=True)
+            except OSError as exc:
+                print(f"(galatea: phone door: {exc})", flush=True)
     if timers:
         threading.Thread(target=watch_timers, args=(office, stop), daemon=True).start()
     if extra:
@@ -232,4 +250,7 @@ def serve(office: Office, port: int = DEFAULT_PORT, timers: bool = True, extra=N
     finally:
         stop.set()
         srv.server_close()
+        if phone_srv:
+            phone_srv.shutdown()
+            phone_srv.server_close()
         time.sleep(0.05)

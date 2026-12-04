@@ -3,6 +3,7 @@
     serve [--port P] [--demo]   the office on http://127.0.0.1:8750
     hook                        read one Claude Code hook event on stdin and pass it on (always exits 0)
     install-hook                copy the hook to ~/.local/bin/galatea-hook and print the settings to add
+    pair [--new]                the code Pygmalion (the phone app) pairs with; makes the token once
 """
 
 from __future__ import annotations
@@ -48,6 +49,28 @@ def apply_settings(path: Path, command: str) -> int:
     return added
 
 
+def pair(new: bool) -> int:
+    from . import config, phone
+    try:
+        s = config.load()
+    except config.ConfigError as exc:
+        print(f"galatea: {exc}", file=sys.stderr)
+        return 2
+    token = phone.read_token()
+    if new or not token:
+        token = phone.new_token()
+        print(f"New token in {phone.token_path()}. Restart Galatea: systemctl --user restart galatea.service")
+    ip = phone.lan_address()
+    print(f"Pairing code for Pygmalion (it holds the token: keep it private, no screenshots):\n\n"
+          f"  http://{ip}:{s.phone_port}#{token}\n")
+    if not s.phone_host:
+        print("The phone door is off. To open it, add to ~/.config/galatea/config.toml and restart:\n"
+              f"  [phone]\n  host = \"0.0.0.0\"\n  port = {s.phone_port}\n")
+    net = ".".join(ip.split(".")[:3]) + ".0/24" if ip.count(".") == 3 else "your-network/24"
+    print(f"Let only the home network through the firewall:\n  sudo ufw allow from {net} to any port {s.phone_port} proto tcp")
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="galatea", description="Watch your agents work.")
     p.add_argument("--version", action="version", version=f"galatea {__version__}")
@@ -56,6 +79,8 @@ def main(argv=None) -> int:
     sv.add_argument("--port", type=int, default=8750)
     sv.add_argument("--demo", action="store_true", help="made-up sessions instead of real ones")
     sub.add_parser("hook")
+    pr = sub.add_parser("pair")
+    pr.add_argument("--new", action="store_true", help="a new token (a paired phone must pair again)")
     ih = sub.add_parser("install-hook")
     ih.add_argument("--apply", action="store_true",
                     help="also add the hooks to ~/.claude/settings.json (a backup is kept; other hooks stay)")
@@ -86,6 +111,9 @@ def main(argv=None) -> int:
             print("Add these to ~/.claude/settings.json (next to any hooks already there), or run with --apply:\n")
             print(json.dumps(hook_settings(command), indent=2))
         return 0
+
+    if args.cmd == "pair":
+        return pair(args.new)
 
     from . import config
     from .office import Office
