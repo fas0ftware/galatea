@@ -32,14 +32,39 @@ def _vosk():
     return vosk
 
 
-class Ear:
-    """Loads the model once, on first use; one recognition at a time (the model is shared)."""
+IDLE_SECONDS = 600
 
-    def __init__(self, model: str = "", engine=None):
+
+def _give_back() -> None:
+    """glibc keeps freed memory for later; hand it back to the system (146 -> 48 MB measured)."""
+    try:
+        import ctypes
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass  # not glibc: nothing to do
+
+
+class Ear:
+    """Loads the model on first use and lets it go after 10 idle minutes (~150 MB for the small
+    Turkish one, on a laptop that also runs a browser); one recognition at a time."""
+
+    def __init__(self, model: str = "", engine=None, idle: float = IDLE_SECONDS):
         self.path = Path(model).expanduser() if model else None
         self._engine = engine          # tests pass a fake with Model and KaldiRecognizer
         self._model = None
         self._lock = threading.Lock()
+        self._idle = idle
+        self._timer: threading.Timer | None = None
+
+    @property
+    def loaded(self) -> bool:
+        return self._model is not None
+
+    def _forget(self) -> None:
+        with self._lock:
+            self._model = None
+            self._timer = None
+        _give_back()
 
     def engine(self):
         if self._engine is None:
@@ -75,5 +100,11 @@ class Ear:
                 if rec.AcceptWaveform(pcm[i:i + CHUNK]):
                     parts.append(json.loads(rec.Result()).get("text", ""))
             parts.append(json.loads(rec.FinalResult()).get("text", ""))
+            del rec
+            if self._timer:
+                self._timer.cancel()
+            self._timer = threading.Timer(self._idle, self._forget)
+            self._timer.daemon = True
+            self._timer.start()
         text = " ".join(p.strip() for p in parts if p and p.strip())
         return "".join(c for c in text if c.isprintable())[:300]

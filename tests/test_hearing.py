@@ -63,6 +63,25 @@ def test_ear_reads_chunks_and_joins_the_text(tmp_path):
         e.hear(b"\x00" * (MAX_BYTES + 2))
 
 
+def test_the_model_is_let_go_when_idle(tmp_path):
+    import time
+    FakeVosk.loads = 0
+    model = tmp_path / "model"
+    model.mkdir()
+    e = Ear(str(model), engine=FakeVosk, idle=0.2)
+    assert not e.loaded
+    e.hear(b"\x01\x00" * 100)
+    assert e.loaded
+    time.sleep(0.1)
+    e.hear(b"\x01\x00" * 100)                 # use restarts the clock
+    time.sleep(0.15)
+    assert e.loaded and FakeVosk.loads == 1
+    time.sleep(0.3)
+    assert not e.loaded
+    e.hear(b"\x01\x00" * 100)
+    assert FakeVosk.loads == 2, "loaded again when needed"
+
+
 def test_ear_explains_why_it_cannot_hear(tmp_path):
     assert "no [hearing] model" in Ear("").why_not() and not Ear("").ready
     assert "not found" in Ear(str(tmp_path / "missing"), engine=FakeVosk).why_not()
