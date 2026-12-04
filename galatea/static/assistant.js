@@ -3,6 +3,7 @@
 import * as THREE from "./vendor/three/three.module.js";
 import { loadVRM, makeCharacter } from "./avatar.js";
 import { gestureFor } from "./gestures.js";
+import { record, transcribe } from "./ear.js";
 
 const $ = (id) => document.getElementById(id);
 const TR = (navigator.language || "").toLowerCase().startsWith("tr");
@@ -15,6 +16,8 @@ const T = TR ? {
   mic: "🎤", micLabel: "Basılı tut ve konuş", listening: "dinliyorum…",
   micNote: "Mikrofon tarayıcının ses tanımasını kullanır: Chrome'da sesin metne çevrilmek için Google'a gider. Kabul ediyorsan düğmeye tekrar bas.",
   micDenied: "Mikrofon izni verilmedi.", micNothing: "Seni duyamadım, bir daha dener misin?",
+  micLocal: "Sesin bu bilgisayarda yazıya çevriliyor; ses kaydı hiçbir yere gitmiyor.",
+  micBroken: "Ses tanıma çalışmadı; yazarak sorabilirsin.",
   hello: (n, first) => (n ? `Merhaba! Bugün ${n} açık iş var. İlki: ${first}.` : "Merhaba! Bugün açık iş yok, ofisi izliyorum."),
   done: (n) => `${n} işini bitirdi.`, waiting: (n) => `${n} seni bekliyor.`, stuck: (n) => `${n} takıldı, bir bakmak isteyebilirsin.`,
   states: { thinking: "düşünüyor", reading: "okuyor", searching: "arıyor", writing: "yazıyor", running: "çalıştırıyor",
@@ -29,6 +32,8 @@ const T = TR ? {
   mic: "🎤", micLabel: "Hold and speak", listening: "listening…",
   micNote: "The microphone uses the browser's speech recognition: in Chrome your voice goes to Google to become text. If that is fine, press the button again.",
   micDenied: "Microphone permission was not given.", micNothing: "I could not hear you; could you try again?",
+  micLocal: "Your voice becomes text on this computer; the recording goes nowhere.",
+  micBroken: "Speech recognition did not work; you can type instead.",
   hello: (n, first) => (n ? `Hello! You have ${n} open tasks today. The first: ${first}.` : "Hello! Nothing open today; I am watching the office."),
   done: (n) => `${n} has finished.`, waiting: (n) => `${n} is waiting for you.`, stuck: (n) => `${n} is stuck; you may want to look.`,
   states: { thinking: "thinking", reading: "reading", searching: "searching", writing: "writing", running: "running",
@@ -194,6 +199,7 @@ async function loadAssistant() {
   try {
     const info = await (await fetch("/api/assistant")).json();
     tasks = info.tasks || [];
+    localEar = info.hearing === "local" && Boolean(navigator.mediaDevices?.getUserMedia);
     chatMode(Boolean(info.chat));
     $("today").replaceChildren(...(tasks.length
       ? tasks.slice(0, 8).map((t) => li(t.priority === "high" || t.priority === "urgent" ? "urgent" : "", ["", t.title]))
@@ -292,7 +298,53 @@ function hush() {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
 }
 
+// Galatea 0.6: with a [hearing] model the microphone is recorded here and recognized by her server.
+let localEar = false, recording = null, stopWanted = false;
+
+async function listenLocal() {
+  if (recording) return;
+  hush();
+  stopWanted = false;
+  recording = "starting";
+  try {
+    const r = await record();
+    recording = r;
+  } catch {
+    recording = null;
+    $("chat-note").textContent = T.micDenied;
+    return;
+  }
+  $("mic").classList.add("on");
+  $("say").value = "";
+  $("say").placeholder = T.listening;
+  $("chat-note").textContent = T.micLocal;
+  body.mood("thinking");
+  body.gesture?.("tilt");
+  if (stopWanted) stopLocal();   // released before the microphone was ready
+}
+
+async function stopLocal() {
+  if (recording === "starting") { stopWanted = true; return; }
+  if (!recording) return;
+  const r = recording;
+  recording = null;
+  $("mic").classList.remove("on");
+  $("say").placeholder = T.placeholder;
+  let text = "";
+  try {
+    text = await transcribe(await r.stop());
+  } catch {
+    $("chat-note").textContent = T.micBroken;
+  }
+  if (text) ask(text.slice(0, 300));
+  else {
+    if ($("chat-note").textContent !== T.micBroken) $("chat-note").textContent = T.micNothing;
+    if (!speaking) body.mood("idle");
+  }
+}
+
 function listen() {
+  if (localEar) { if (canChat) listenLocal(); return; }
   if (rec || !canChat) return;
   if (!micAgreed) {
     micAgreed = true;   // the second press means yes
@@ -334,6 +386,7 @@ function listen() {
 }
 
 function stopListening() {
+  if (localEar) return void stopLocal();
   if (rec) rec.stop();   // onend sends what was heard
 }
 
@@ -347,7 +400,7 @@ $("mic").addEventListener("keyup", (ev) => { if (ev.key === " " || ev.key === "E
 
 function chatMode(on) {
   canChat = on;
-  $("mic").hidden = !(on && Recognition);
+  $("mic").hidden = !(on && (Recognition || localEar));
   $("mic").textContent = T.mic;
   $("mic").title = T.micLabel;
   $("mic").setAttribute("aria-label", T.micLabel);
