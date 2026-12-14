@@ -69,3 +69,12 @@ a.pill:hover { border-color: var(--text); }
   border: 1px solid var(--text); background: transparent; color: var(--text); cursor: pointer; }
 .theme-toggle:hover { background: var(--text); color: var(--bg); }
 
+
+/* ==== Colour where it means something (2026-12-15) ====
+   Agents: waiting for you amber, stuck red, done green. The rest stays black & white. */
+:root, :root[data-theme] { --st-good: #1b7f3b; --st-warn: #8a5a00; --st-bad: #c62828; --st-on: #ffffff; }
+:root[data-theme="dark"] { --st-good: #4ade80; --st-warn: #ffd166; --st-bad: #ff6b6b; --st-on: #000000; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) { --st-good: #4ade80; --st-warn: #ffd166; --st-bad: #ff6b6b; --st-on: #000000; }
+}
+:root, :root[data-theme] { --now: var(--st-warn); --bad: var(--st-bad); --good: var(--st-good); }
