@@ -73,7 +73,7 @@ curl -LO https://alphacephei.com/vosk/models/vosk-model-small-tr-0.3.zip && unzi
 model = "~/.local/share/vosk/vosk-model-small-tr-0.3"
 ```
 
-**From your phone** (0.7): [Pygmalion](https://github.com/fas0ftware/pygmalion), a small app: hold
+**From your phone** (0.7): Pygmalion (a private repo), a small app: hold
 the button, ask, and she answers out loud on the phone, with today's tasks, the office and Olympos
 under the conversation. Galatea opens a second, token-only port for it on the home network (off
 until you set `[phone]`); the phone's recording comes to this computer, ffmpeg and Vosk turn it into
@@ -271,7 +271,7 @@ ffmpeg reads them from a temporary file with the demuxer named by the content ty
       checks); a push-to-talk microphone
 - [x] 0.5 Gestures: a nod, a shake, a curious tilt and a greeting, on her own body and on a VRM
 - [x] 0.6 Speech recognition on this computer with Vosk (no audio leaves it)
-- [x] 0.7 A phone door for [Pygmalion](https://github.com/fas0ftware/pygmalion): talk to her from your phone
+- [x] 0.7 A phone door for Pygmalion: talk to her from your phone
 - [x] 0.8 Your study plan in her answers: today's and tomorrow's lessons, the week's goals
 - [x] 0.9 She works the computer: opens menu apps, sets the volume, locks the screen, adds Iris tasks,
       tells the time and today's lessons; understood here, no API key needed
