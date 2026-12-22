@@ -25,3 +25,6 @@ packages = ["galatea"]
 
 [tool.setuptools.package-data]
 galatea = ["static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
