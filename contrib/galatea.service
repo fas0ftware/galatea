@@ -7,9 +7,11 @@ WorkingDirectory=%h/projects/galatea
 ExecStart=/usr/bin/python3 -m galatea serve
 # To talk to her (0.3), use the venv that has the Anthropic SDK instead:
 # ExecStart=%h/projects/galatea/.venv/bin/python -m galatea serve
-# On a drive that mounts after login, do not add ConditionPathIsDirectory=:
-# a failed condition skips the unit once and systemd never tries again.
-# Restart=always keeps retrying until the checkout is there.
+# On a drive that mounts after login (e.g. /run/media/me/Data), let the mount start the service
+# instead of retrying for hours while the drive is away. In [Unit]:
+#   ConditionPathIsDirectory=/run/media/me/Data/projects/galatea
+# and in [Install] (the name comes from: systemd-escape -p --suffix=mount /run/media/me/Data):
+#   WantedBy=default.target run-media-me-Data.mount
 Restart=always
 RestartSec=10
 
